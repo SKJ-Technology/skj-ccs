@@ -1,0 +1,198 @@
+const PASSWORD_HASH = '612d7e84ef9417e32a9cc0033f724365315c6fa1c8607015ca2afcbe299207cb';
+const SALT = 'skj-ccs-v1-salt';
+const ITER = 150000;
+const TTL = 172800; // 2 dni
+const USER = { username: 'Test1', number: '-TS.01' };
+const KNOWN = { '-TS.01': 'Test1' };
+
+function json(data, status = 200, headers = {}) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers },
+  });
+}
+function hex(buf) {
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+async function pbkdf2(password) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: new TextEncoder().encode(SALT), iterations: ITER, hash: 'SHA-256' }, key, 256);
+  return hex(bits);
+}
+function safeEqual(a, b) {
+  if (a.length !== b.length) return false;
+  let r = 0;
+  for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return r === 0;
+}
+function getCookie(req, name) {
+  const c = req.headers.get('cookie') || '';
+  for (const part of c.split(';')) {
+    const [k, ...v] = part.trim().split('=');
+    if (k === name) return v.join('=');
+  }
+  return null;
+}
+async function currentUser(req, env) {
+  const sid = getCookie(req, 'ccs_sid');
+  if (!sid) return null;
+  const raw = await env.CCS.get('session:' + sid);
+  if (!raw) return null;
+  try { return JSON.parse(raw); } catch { return null; }
+}
+function html(body) {
+  return new Response(body, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+}
+
+const PAGE = `<!DOCTYPE html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SKJ CCS 0.1</title>
+<meta name="theme-color" content="#0b0b0f">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#0b0b0f;color:#e9e9f0;font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+button,input,textarea{font:inherit}
+button{cursor:pointer}
+.hidden{display:none!important}
+#login{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;padding:24px;gap:12px}
+.logo{font-size:34px;font-weight:800;background:linear-gradient(135deg,#6ea8fe,#c084fc);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:#8a8a99;font-size:13px;margin:0 0 12px;text-align:center}
+form.card{width:min(100%,360px);display:flex;flex-direction:column;gap:10px}
+input{width:100%;padding:13px 14px;border-radius:12px;border:1px solid #2a2a36;background:#14141c;color:#eee;outline:none;font-size:16px}
+input:focus{border-color:#6ea8fe}
+.btn{padding:13px;border:0;border-radius:12px;background:linear-gradient(135deg,#6ea8fe,#c084fc);color:#111;font-weight:700}
+.err{color:#ff8a8a;font-size:13px;min-height:18px;text-align:center}
+#app{display:flex;flex-direction:column;height:100%}
+header{display:flex;align-items:center;gap:10px;padding:12px 14px;background:#101018;border-bottom:1px solid #22222e}
+header b{flex:1;font-size:15px}
+.num{color:#8a8a99;font-size:12px;font-weight:400;display:block}
+.small{padding:8px 12px;border-radius:9px;border:1px solid #33333f;background:#191922;color:#bbb;font-size:13px}
+#msgs{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:14px}
+.msg{max-width:85%;padding:9px 13px;border-radius:16px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.45}
+.msg.out{align-self:flex-end;background:linear-gradient(135deg,#3b82f6,#8b5cf6);color:#fff;border-bottom-right-radius:4px}
+.msg.in{align-self:flex-start;background:#1c1c26;border-bottom-left-radius:4px}
+.msg .meta{display:block;font-size:10px;opacity:.55;margin-top:4px}
+#bar{display:flex;gap:8px;padding:10px 12px max(10px,env(safe-area-inset-bottom));border-top:1px solid #22222e;background:#101018}
+#to{width:96px;flex:0 0 auto}
+#text{flex:1}
+#send{width:52px;flex:0 0 auto;border:0;border-radius:12px;background:linear-gradient(135deg,#6ea8fe,#c084fc);color:#111;font-weight:800}
+#note{font-size:12px;color:#8a8a99;padding:0 14px 8px;text-align:center}
+#made{position:fixed;right:10px;bottom:6px;font-size:11px;color:#6a6a7a;letter-spacing:.2px}
+</style></head><body>
+<div id="login">
+  <div class="logo">SKJ CCS</div>
+  <p class="sub">Cheap Communication Service · wersja 0.1</p>
+  <form class="card" id="lform">
+    <input id="u" autocomplete="username" placeholder="Login" value="">
+    <input id="p" type="password" autocomplete="current-password" placeholder="Hasło">
+    <button class="btn" type="submit">Zaloguj</button>
+    <div class="err" id="lerr"></div>
+  </form>
+</div>
+<div id="app" class="hidden">
+  <header><b>SKJ CCS 0.1<span class="num" id="me"></span></b><button class="small" id="out">Wyloguj</button></header>
+  <div id="msgs"></div>
+  <div id="note"></div>
+  <div id="bar">
+    <input id="to" value="-TS.01" aria-label="Do numeru">
+    <input id="text" placeholder="Wiadomość…" autocomplete="off">
+    <button id="send" type="button">➤</button>
+  </div>
+</div>
+<div id="made">Made with Pally</div>
+<script>
+const $=s=>document.querySelector(s);
+let ME=null;
+function esc(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+async function api(path,opt){const r=await fetch(path,{headers:{'content-type':'application/json'},...opt});const d=await r.json().catch(()=>({}));return {ok:r.ok,status:r.status,d}}
+async function refresh(){
+  const {ok,d}=await api('/api/state');
+  if(!ok){showLogin();return;}
+  ME=d.user; $('#me').textContent=' · '+d.user.number+' ('+d.user.username+')';
+  const m=$('#msgs'); m.innerHTML='';
+  for(const x of d.messages){
+    const el=document.createElement('div');
+    el.className='msg '+(x.from===ME.number?'out':'in');
+    el.innerHTML=esc(x.text)+'<span class="meta">'+x.from+' → '+x.to+' · '+new Date(x.ts).toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'})+'</span>';
+    m.appendChild(el);
+  }
+  m.scrollTop=m.scrollHeight;
+  $('#note').textContent=d.numbers.length?('Numery w CCS: '+d.numbers.join(', ')):'';
+}
+function showLogin(){$('#app').classList.add('hidden');$('#login').classList.remove('hidden')}
+function showApp(){$('#login').classList.add('hidden');$('#app').classList.remove('hidden');refresh()}
+$('#lform').addEventListener('submit',async e=>{
+  e.preventDefault();$('#lerr').textContent='';
+  const {ok,d}=await api('/api/login',{method:'POST',body:JSON.stringify({username:$('#u').value.trim(),password:$('#p').value})});
+  if(ok){$('#p').value='';showApp();} else $('#lerr').textContent=d.error||'Nie udało się zalogować.';
+});
+$('#out').addEventListener('click',async()=>{await api('/api/logout',{method:'POST',body:'{}'});showLogin()});
+async function send(){
+  const text=$('#text').value.trim(); if(!text) return;
+  const to=$('#to').value.trim().replace(/\s+/g,'');
+  const {ok,status,d}=await api('/api/send',{method:'POST',body:JSON.stringify({to,text})});
+  if(!ok){$('#note').textContent=status===404?('Error 404 · Osoba nie istnieje: '+to):(d.error||'Błąd wysyłania');return;}
+  $('#text').value=''; refresh();
+}
+$('#send').addEventListener('click',send);
+$('#text').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();send();}});
+api('/api/state').then(r=>{if(r.ok)showApp();});
+</script></body></html>`;
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const path = url.pathname;
+    const method = request.method;
+
+    if (method === 'GET' && (path === '/' || path === '/index.html')) return html(PAGE);
+
+    if (path === '/api/login' && method === 'POST') {
+      let body = {};
+      try { body = await request.json(); } catch {}
+      const username = String(body.username || '').trim();
+      const password = String(body.password || '');
+      if (username !== USER.username) return json({ error: 'Nieprawidłowy login lub hasło.' }, 401);
+      const hash = await pbkdf2(password);
+      if (!safeEqual(hash, PASSWORD_HASH)) return json({ error: 'Nieprawidłowy login lub hasło.' }, 401);
+      const sid = hex(crypto.getRandomValues(new Uint8Array(24)));
+      await env.CCS.put('session:' + sid, JSON.stringify({ username: USER.username, number: USER.number }), { expirationTtl: TTL });
+      return json({ ok: true, user: USER }, 200, { 'set-cookie': `ccs_sid=${sid}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${TTL}` });
+    }
+
+    if (path === '/api/logout' && method === 'POST') {
+      const sid = getCookie(request, 'ccs_sid');
+      if (sid) await env.CCS.delete('session:' + sid);
+      return json({ ok: true }, 200, { 'set-cookie': 'ccs_sid=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0' });
+    }
+
+    const user = await currentUser(request, env);
+    if (path === '/api/state' && method === 'GET') {
+      if (!user) return json({ error: 'Nie zalogowano.' }, 401);
+      const list = await env.CCS.list({ prefix: 'msg:' });
+      const messages = [];
+      for (const k of list.keys) {
+        const raw = await env.CCS.get(k.name);
+        if (raw) { try { messages.push(JSON.parse(raw)); } catch {} }
+      }
+      messages.sort((a, b) => a.ts - b.ts);
+      return json({ user, messages: messages.slice(-200), numbers: Object.keys(KNOWN) });
+    }
+
+    if (path === '/api/send' && method === 'POST') {
+      if (!user) return json({ error: 'Nie zalogowano.' }, 401);
+      let body = {};
+      try { body = await request.json(); } catch {}
+      const to = String(body.to || '').trim();
+      const text = String(body.text || '').trim();
+      if (!text) return json({ error: 'Pusta wiadomość.' }, 400);
+      if (!to || !(to in KNOWN)) return json({ error: 'Osoba nie istnieje', code: 404, to }, 404);
+      const ts = Date.now();
+      const id = 'msg:' + ts + ':' + hex(crypto.getRandomValues(new Uint8Array(4)));
+      await env.CCS.put(id, JSON.stringify({ from: user.number, to, text, ts }), { expirationTtl: TTL });
+      return json({ ok: true }, 201);
+    }
+
+    return json({ error: 'Not found' }, 404);
+  },
+};

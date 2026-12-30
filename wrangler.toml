@@ -1,0 +1,12 @@
+name = "skj-ccs"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[[kv_namespaces]]
+binding = "CCS"
+id = "6febbdf545044a3cb8aa7a17f2ea9be7"
+
+[[routes]]
+pattern = "ccs.skj-tech.online"
+custom_domain = true
