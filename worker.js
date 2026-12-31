@@ -7,6 +7,23 @@ const USERS = [
   { username: 'Test2', number: '-TS.02', hash: 'faedc8f12eeb76b32afd76c933e0a8120d9ffdb8b5552c6557429672ec8f16a1' },
 ];
 const KNOWN = { '-TS.01': 'Test1', '-TS.02': 'Test2' };
+const ICON192 = 'iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAIAAADdvvtQAAAB00lEQVR42u3dwa2CUBCGUa+hA+uzADe0YwFsaM4WiB2YiZlMBu45BfgM78tl8QcZ637c4F93lwABISAEhIBAQAgIASEgEBACQkAICASEgBAQAgIBISAEhIAQEAgIASEgBAQCQkAICAGBgBAQAkJAICByLN2+0PZ6TPvPeL4/TiDcwkBACAgBISAQEAJCQAgIBESeUfm+sJl3rizd9jInEAJCQAgIAYGAEBACQkAgIAREY2lbWOXOdcbnp656fZxACAgBISAEBAJCQAgIAYGAEBCNLS5Bjcg+FdnLPBeGWxgICAEhIASEgEBACAgBISAIs4U14n1huIWBgBAQAkJAICAEhIAQEAgIASEgBAQCQkAICAEhIBAQAkJACAgEhIAQEAICASEgBISAQEAICAEhICbmNxIb8b4w3MJAQAgIASEgEBACQkAICAREKltYkcjOlfU5lXuZEwgBISAEhIBAQAgIASEgEBACorGx7kfZH8vag2bmuTDcwkBACAgBISAEBAJCQAgIAUFY6RYWMfNe1m3ncgIhIASEgEBACAgBISAQEAJCQJxcuy0MJxACAgEhIASEgEBACAgBISAQEAJCQAgIAYGAEBACQkAgIASEgBAQ/PQFSx8t3hj4mBwAAAAASUVORK5CYII=';
+const ICON512 = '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';
+const MANIFEST = {
+  name: 'SKJ CCS',
+  short_name: 'CCS',
+  description: 'Cheap Communication Service',
+  start_url: '/',
+  scope: '/',
+  display: 'standalone',
+  background_color: '#0b0b0f',
+  theme_color: '#0b0b0f',
+  icons: [
+    { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+    { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+  ],
+};
+const SW_JS = "const CACHE = 'skj-ccs-v1';\nself.addEventListener('install', (e) => { self.skipWaiting(); });\nself.addEventListener('activate', (e) => { e.waitUntil(self.clients.claim()); });\nself.addEventListener('fetch', (e) => {\n  if (e.request.method !== 'GET') return;\n  e.respondWith(\n    fetch(e.request).then((r) => {\n      const copy = r.clone();\n      caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});\n      return r;\n    }).catch(() => caches.match(e.request))\n  );\n});\n";
 
 function json(data, status = 200, headers = {}) {
   return new Response(JSON.stringify(data), {
@@ -46,6 +63,12 @@ async function currentUser(req, env) {
   if (!raw) return null;
   try { return JSON.parse(raw); } catch { return null; }
 }
+function png(b64) {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Response(bytes, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } });
+}
 function html(body) {
   return new Response(body, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
 }
@@ -54,6 +77,9 @@ const PAGE = `<!DOCTYPE html>
 <html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>SKJ CCS 0.1</title>
 <meta name="theme-color" content="#0b0b0f">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:#0b0b0f;color:#e9e9f0;font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
@@ -275,6 +301,7 @@ $('#send').addEventListener('click',send);
 $('#text').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();send();}});
 api('/api/state').then(r=>{if(r.ok)showApp();});
 setInterval(()=>{ if(ME && !document.hidden) refresh(); }, 3000);
+if('serviceWorker' in navigator){ navigator.serviceWorker.register('/sw.js').catch(()=>{}); }
 </script></body></html>`;
 
 export default {
@@ -290,6 +317,10 @@ async function handle(request, env) {
     const method = request.method;
 
     if (method === 'GET' && (path === '/' || path === '/index.html')) return html(PAGE);
+    if (method === 'GET' && path === '/manifest.webmanifest') return new Response(JSON.stringify(MANIFEST), { headers: { 'content-type': 'application/manifest+json; charset=utf-8', 'cache-control': 'no-cache' } });
+    if (method === 'GET' && path === '/sw.js') return new Response(SW_JS, { headers: { 'content-type': 'application/javascript; charset=utf-8', 'cache-control': 'no-cache' } });
+    if (method === 'GET' && path === '/icon-192.png') return png(ICON192);
+    if (method === 'GET' && path === '/icon-512.png') return png(ICON512);
 
     if (path === '/api/login' && method === 'POST') {
       let body = {};
