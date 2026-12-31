@@ -123,7 +123,9 @@ header b{flex:1;font-size:15px}
 <div id="made">Made with Pally</div>
 <script>
 const $=s=>document.querySelector(s);
-let ME=null, PEER=null, MSGS=[];
+let ME=null, PEER=null, MSGS=[], PENDING=[];
+function loadPending(){ try{ PENDING=JSON.parse(localStorage.getItem('ccs_pending_'+ME.number)||'[]'); }catch(e){ PENDING=[]; } }
+function savePending(){ try{ localStorage.setItem('ccs_pending_'+ME.number, JSON.stringify(PENDING)); }catch(e){} }
 function esc(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 async function api(path,opt){const r=await fetch(path,{headers:{'content-type':'application/json'},...opt});const d=await r.json().catch(()=>({}));return {ok:r.ok,status:r.status,d}}
 function time(ts){return new Date(ts).toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'})}
@@ -161,7 +163,13 @@ function backToList(){ PEER=null; $('#chatview').classList.add('hidden'); $('#ch
 async function refresh(){
   const {ok,d}=await api('/api/state');
   if(!ok){showLogin();return;}
-  ME=d.user; MSGS=d.messages||[];
+  if(!ME || ME.number!==d.user.number) loadPending();
+  ME=d.user; MSGS=(d.messages||[]).slice();
+  const ids={}; for(const m of MSGS) ids[m.id]=1;
+  PENDING=PENDING.filter(p=>!ids[p.id]);
+  for(const p of PENDING) MSGS.push(p);
+  MSGS.sort((a,b)=>a.ts-b.ts);
+  savePending();
   $('#me').textContent=' · '+d.user.number+' ('+d.user.username+')';
   if(PEER) renderChat(); else renderList();
 }
@@ -196,7 +204,8 @@ async function send(){
   const {ok,status,d}=await api('/api/send',{method:'POST',body:JSON.stringify({to:PEER,text})});
   if(!ok){$('#note').textContent=status===404?('Error 404 · Osoba nie istnieje: '+PEER):(d.error||'Błąd wysyłania');return;}
   $('#text').value='';
-  MSGS.push({from:ME.number,to:PEER,text,ts:Date.now()});
+  const sent={id:d.id||('local:'+Date.now()),from:ME.number,to:PEER,text,ts:d.ts||Date.now(),pending:true};
+  MSGS.push(sent); PENDING.push(sent); savePending();
   renderChat(); await refresh();
 }
 $('#send').addEventListener('click',send);
@@ -276,8 +285,8 @@ async function handle(request, env) {
       if (!to || !(to in KNOWN)) return json({ error: 'Osoba nie istnieje', code: 404, to }, 404);
       const ts = Date.now();
       const id = 'msg:' + ts + ':' + hex(crypto.getRandomValues(new Uint8Array(4)));
-      await env.CCS.put(id, JSON.stringify({ from: user.number, to, text, ts }), { expirationTtl: TTL });
-      return json({ ok: true }, 201);
+      await env.CCS.put(id, JSON.stringify({ id, from: user.number, to, text, ts }), { expirationTtl: TTL });
+      return json({ ok: true, id, ts }, 201);
     }
 
     return json({ error: 'Not found' }, 404);
