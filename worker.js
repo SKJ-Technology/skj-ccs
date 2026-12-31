@@ -56,15 +56,19 @@ async function ensureSeeded(env) {
   if (await env.CCS.get('seed:v1')) return;
   for (const u of USERS_SEED) {
     const uk = 'user:' + u.username.toLowerCase();
-    if (!(await env.CCS.get(uk))) await env.CCS.put(uk, JSON.stringify({ username: u.username, number: u.number, hash: u.hash }));
+    if (!(await env.CCS.get(uk))) await env.CCS.put(uk, JSON.stringify({ username: u.username, number: u.number, hash: u.hash, role: u.username.toLowerCase() === 'test1' ? 'owner' : 'user' }));
     if (!(await env.CCS.get('number:' + u.number))) await env.CCS.put('number:' + u.number, u.username);
   }
   await env.CCS.put('seed:v1', '1');
 }
+function roleOf(u) {
+  if (!u) return 'user';
+  return u.role || (u.username.toLowerCase() === 'test1' ? 'owner' : 'user');
+}
 async function getUserByLogin(env, login) {
   const raw = await env.CCS.get('user:' + String(login || '').toLowerCase());
   if (!raw) return null;
-  try { return JSON.parse(raw); } catch { return null; }
+  try { const u = JSON.parse(raw); u.role = roleOf(u); return u; } catch { return null; }
 }
 async function getUserByNumber(env, number) {
   const login = await env.CCS.get('number:' + number);
@@ -94,7 +98,7 @@ function html(body) {
 
 const PAGE = `<!DOCTYPE html>
 <html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>SKJ CCS 0.1</title>
+<title>SKJ CCS 0.2</title>
 <meta name="theme-color" content="#0b0b0f">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon-192.png">
@@ -139,17 +143,18 @@ header b{flex:1;font-size:15px}
 </style></head><body>
 <div id="login">
   <div class="logo">SKJ CCS</div>
-  <p class="sub">Cheap Communication Service · wersja 0.1</p>
+  <p class="sub">Cheap Communication Service · wersja 0.2</p>
   <form class="card" id="lform">
     <input id="u" autocomplete="username" placeholder="Login" value="">
     <input id="p" type="password" autocomplete="current-password" placeholder="Hasło">
     <button class="btn" type="submit">Zaloguj</button>
     <button class="small" id="forgot" type="button" style="background:none;border:0;color:#8a8a99">Zapomniałem hasła 😭😭😭</button>
+    <button class="small" id="chlogbtn" type="button" style="background:none;border:0;color:#6a6a7a">Changelog</button>
     <div class="err" id="lerr"></div>
   </form>
 </div>
 <div id="app" class="hidden">
-  <header><b>SKJ CCS 0.1<span class="num" id="me"></span></b><button class="small" id="pwdbtn">Zmień hasło</button><button class="small" id="out">Wyloguj</button></header>
+  <header><b>SKJ CCS 0.2<span class="num" id="me"></span></b><button class="small hidden" id="admbtn">Zarządzaj użytkownikami</button><button class="small" id="chlogbtn2">Changelog</button><button class="small" id="pwdbtn">Zmień hasło</button><button class="small" id="out">Wyloguj</button></header>
   <div id="chats">
     <div id="chatlist" style="display:flex;flex-direction:column;gap:8px"></div>
     <div class="newbar">
@@ -200,9 +205,32 @@ header b{flex:1;font-size:15px}
     <button class="small" id="codeclose" type="button">Zamknij</button>
   </div>
 </div>
+<div id="admindlg" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:16px">
+  <div style="width:min(100%,420px);max-height:90vh;overflow:auto;background:#14141c;border:1px solid #2a2a36;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px">
+    <b style="font-size:16px">Użytkownicy</b>
+    <div id="userlist" style="display:flex;flex-direction:column;gap:8px"></div>
+    <b style="font-size:14px;margin-top:6px">Utwórz konto</b>
+    <input id="newuser" placeholder="Nazwa użytkownika" autocomplete="off">
+    <div style="display:flex;gap:6px">
+      <select id="newprefix" style="width:110px;padding:13px 8px;border-radius:12px;border:1px solid #2a2a36;background:#14141c;color:#eee;font-size:15px"></select>
+      <input id="newnumber" placeholder="000000001" value="000000001" inputmode="numeric" style="flex:1">
+    </div>
+    <button class="btn" id="createbtn" type="button">Utwórz</button>
+    <div class="err" id="adminerr"></div>
+    <button class="small" id="adminclose" type="button">Zamknij</button>
+  </div>
+</div>
+<div id="chlogdlg" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:16px">
+  <div style="width:min(100%,400px);max-height:85vh;overflow:auto;background:#14141c;border:1px solid #2a2a36;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:8px">
+    <b style="font-size:16px">Changelog</b>
+    <div style="font-size:14px;color:#bbb;line-height:1.5">0.2 — pierwsza aktualizacja<br>• konta i książka adresowa w bazie (nie w kodzie)<br>• panel „Zarządzaj użytkownikami” dla Test1 i adminów: tworzenie kont z numerem -PL.000000001, usuwanie, role Admin i Właściciel<br>• odzyskiwanie hasła kodem widocznym tylko na koncie Test1<br>• PWA — można zainstalować jako aplikację<br>• wysłane wiadomości czekające na serwer nie znikają po odświeżeniu<br>• wersja 0.1: logowanie, czaty, zmiana hasła</div>
+    <button class="small" id="chlogclose" type="button">Zamknij</button>
+  </div>
+</div>
 <script>
 const $=s=>document.querySelector(s);
-let ME=null, PEER=null, MSGS=[], PENDING=[], RECUSER=null, LASTCODE=null;
+let ME=null, PEER=null, MSGS=[], PENDING=[], RECUSER=null, LASTCODE=null, ROLE='user', USERLIST=[];
+const PREFIXES=['PL','US','GB','DE','FR','ES','IT','SK','CZ','UA','LT','NL','SE','NO','CA','AU','JP','BR','IN'];
 function showResetRequests(reqs){
   const sig=reqs.map(r=>r.username+':'+r.code).join(',');
   if(LASTCODE===sig && !$('#codedlg').classList.contains('hidden')) return;
@@ -211,6 +239,65 @@ function showResetRequests(reqs){
   $('#codedlg').classList.remove('hidden');
 }
 $('#codeclose').addEventListener('click',()=>$('#codedlg').classList.add('hidden'));
+$('#chlogbtn').addEventListener('click',()=>$('#chlogdlg').classList.remove('hidden'));
+$('#chlogbtn2').addEventListener('click',()=>$('#chlogdlg').classList.remove('hidden'));
+$('#chlogclose').addEventListener('click',()=>$('#chlogdlg').classList.add('hidden'));
+async function sha256x(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');}
+function nextFree(prefix){
+  const used=USERLIST.filter(u=>u.number.indexOf('-'+prefix+'.')===0).map(u=>parseInt(u.number.split('.')[1],10)||0);
+  let n=1; while(used.includes(n)) n++;
+  return String(n).padStart(9,'0');
+}
+function renderUsers(){
+  const box=$('#userlist'); box.innerHTML='';
+  for(const u of USERLIST){
+    const row=document.createElement('div'); row.style.cssText='display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;background:#191922;border:1px solid #22222e';
+    const left=document.createElement('div'); left.style.cssText='flex:1;min-width:0';
+    left.innerHTML='<div style="font-size:15px">'+esc(u.username)+'</div><div style="font-size:11px;color:#6a6a7a">'+esc(u.number)+'</div>';
+    row.appendChild(left);
+    const adm=document.createElement('label'); adm.style.cssText='font-size:12px;color:#bbb;display:flex;gap:4px;align-items:center';
+    adm.innerHTML='<input type="checkbox" '+(u.role==='admin'?'checked':'')+'> Admin';
+    adm.querySelector('input').addEventListener('change',()=>setRole(u, adm.querySelector('input').checked?'admin':'user'));
+    row.appendChild(adm);
+    const own=document.createElement('label'); own.style.cssText='font-size:12px;color:#bbb;display:flex;gap:4px;align-items:center';
+    own.innerHTML='<input type="checkbox" '+(u.role==='owner'?'checked':'')+'> Właściciel';
+    own.querySelector('input').addEventListener('change',()=>setRole(u, own.querySelector('input').checked?'owner':'user'));
+    row.appendChild(own);
+    if(u.role==='user'){
+      const del=document.createElement('button'); del.className='small'; del.textContent='Usuń';
+      del.addEventListener('click',async()=>{ if(!confirm('Usunąć konto '+u.username+'?')) return; const r=await api('/api/admin/delete',{method:'POST',body:JSON.stringify({username:u.username})}); if(r.ok) loadUsers(); else $('#adminerr').textContent=r.d.error||'Nie udało się usunąć.'; });
+      row.appendChild(del);
+    }
+    box.appendChild(row);
+  }
+}
+async function setRole(u, role){
+  const r=await api('/api/admin/role',{method:'POST',body:JSON.stringify({username:u.username,role})});
+  if(!r.ok){ $('#adminerr').textContent=r.d.error||'Nie udało się zmienić roli.'; }
+  loadUsers();
+}
+async function loadUsers(){
+  const {ok,d}=await api('/api/admin/users');
+  if(!ok){ $('#adminerr').textContent='Brak dostępu.'; return; }
+  USERLIST=d.users||[]; $('#adminerr').textContent=''; renderUsers();
+  $('#newnumber').value=nextFree($('#newprefix').value);
+}
+$('#admbtn').addEventListener('click',()=>{ $('#adminerr').textContent=''; $('#admindlg').classList.remove('hidden'); loadUsers(); });
+$('#adminclose').addEventListener('click',()=>$('#admindlg').classList.add('hidden'));
+$('#newprefix').addEventListener('change',()=>{ $('#newnumber').value=nextFree($('#newprefix').value); });
+$('#createbtn').addEventListener('click',async()=>{
+  $('#adminerr').textContent='';
+  const uname=$('#newuser').value.trim();
+  const num='-'+$('#newprefix').value+'.'+$('#newnumber').value.trim();
+  if(uname.length<2){ $('#adminerr').textContent='Nazwa musi mieć min. 2 znaki.'; return; }
+  if(!/^\\d{9}$/.test($('#newnumber').value.trim())){ $('#adminerr').textContent='Numer to 9 cyfr.'; return; }
+  const pw=[...crypto.getRandomValues(new Uint8Array(5))].map(b=>(b%36).toString(36)).join('');
+  const passhash=await deriveHash(pw); const storeHash=await sha256x(passhash);
+  const r=await api('/api/admin/create',{method:'POST',body:JSON.stringify({username:uname,number:num,hash:storeHash})});
+  if(!r.ok){ $('#adminerr').textContent=r.d.error||'Nie udało się utworzyć.'; return; }
+  $('#newuser').value=''; loadUsers();
+  $('#adminerr').textContent='Utworzono '+r.d.username+' ('+r.d.number+'). Hasło: '+pw+' — zapisz je, pokazuje się tylko raz.';
+});
 function loadPending(num){ try{ PENDING=JSON.parse(localStorage.getItem('ccs_pending_'+num)||'[]'); }catch(e){ PENDING=[]; } }
 function savePending(){ try{ localStorage.setItem('ccs_pending_'+ME.number, JSON.stringify(PENDING)); }catch(e){} }
 function esc(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
@@ -257,7 +344,9 @@ async function refresh(){
   for(const p of PENDING) MSGS.push(p);
   MSGS.sort((a,b)=>a.ts-b.ts);
   savePending();
-  $('#me').textContent=' · '+d.user.number+' ('+d.user.username+')';
+  ROLE=d.role||'user';
+  $('#admbtn').classList.toggle('hidden', !(ROLE==='owner'||ROLE==='admin'));
+  $('#me').textContent=' · '+d.user.number+' ('+d.user.username+')'+(ROLE==='owner'?' · właściciel':(ROLE==='admin'?' · admin':''));
   if(d.resetRequests && d.resetRequests.length){ showResetRequests(d.resetRequests); } else { LASTCODE=null; }
   if(PEER) renderChat(); else renderList();
 }
@@ -332,6 +421,7 @@ async function send(){
 }
 $('#send').addEventListener('click',send);
 $('#text').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();send();}});
+for(const p of PREFIXES){ const o=document.createElement('option'); o.value=p; o.textContent='-'+p+'.'; $('#newprefix').appendChild(o); }
 api('/api/state').then(r=>{if(r.ok)showApp();});
 setInterval(()=>{ if(ME && !document.hidden) refresh(); }, 3000);
 if('serviceWorker' in navigator){ navigator.serviceWorker.register('/sw.js').catch(()=>{}); }
@@ -425,6 +515,72 @@ async function handle(request, env) {
       return json({ ok: true });
     }
 
+    const meAccount = user ? await getUserByLogin(env, user.username) : null;
+    const myRole = roleOf(meAccount);
+
+    if (path === '/api/admin/users' && method === 'GET') {
+      if (!user || !(myRole === 'owner' || myRole === 'admin')) return json({ error: 'Brak dostępu.' }, 403);
+      const lu = await env.CCS.list({ prefix: 'user:' });
+      const users = [];
+      for (const k of lu.keys) {
+        const raw = await env.CCS.get(k.name);
+        if (!raw) continue;
+        try { const u = JSON.parse(raw); users.push({ username: u.username, number: u.number, role: roleOf(u) }); } catch {}
+      }
+      users.sort((a, b) => a.username.toLowerCase().localeCompare(b.username.toLowerCase()));
+      return json({ ok: true, users });
+    }
+
+    if (path === '/api/admin/create' && method === 'POST') {
+      if (!user || !(myRole === 'owner' || myRole === 'admin')) return json({ error: 'Brak dostępu.' }, 403);
+      let body = {};
+      try { body = await request.json(); } catch {}
+      const username = String(body.username || '').trim();
+      const number = String(body.number || '').trim();
+      const hash = String(body.hash || '').trim().toLowerCase();
+      if (!/^[A-Za-z0-9_]{2,20}$/.test(username)) return json({ error: 'Nazwa: 2-20 znaków, litery/cyfry/_ .' }, 400);
+      if (!/^-[A-Z]{2,4}\.\d{9}$/.test(number)) return json({ error: 'Zły numer (np. -PL.000000001).' }, 400);
+      if (!/^[0-9a-f]{64}$/.test(hash)) return json({ error: 'Błędne dane.' }, 400);
+      if (await getUserByLogin(env, username)) return json({ error: 'Taki login już istnieje.' }, 409);
+      if (await getUserByNumber(env, number)) return json({ error: 'Ten numer jest zajęty.' }, 409);
+      const rec = { username, number, hash, role: 'user' };
+      await env.CCS.put('user:' + username.toLowerCase(), JSON.stringify(rec));
+      await env.CCS.put('number:' + number, username);
+      return json({ ok: true, username, number });
+    }
+
+    if (path === '/api/admin/delete' && method === 'POST') {
+      if (!user || !(myRole === 'owner' || myRole === 'admin')) return json({ error: 'Brak dostępu.' }, 403);
+      let body = {};
+      try { body = await request.json(); } catch {}
+      const username = String(body.username || '').trim();
+      const target = await getUserByLogin(env, username);
+      if (!target) return json({ error: 'Nie ma takiego konta.' }, 404);
+      if (roleOf(target) !== 'user') return json({ error: 'Nie można usunąć admina ani właściciela.' }, 403);
+      if (target.username.toLowerCase() === user.username.toLowerCase()) return json({ error: 'Nie można usunąć siebie.' }, 400);
+      await env.CCS.delete('user:' + target.username.toLowerCase());
+      await env.CCS.delete('number:' + target.number);
+      await env.CCS.delete('pass:' + target.username.toLowerCase());
+      await env.CCS.delete('resetreq:' + target.username.toLowerCase());
+      return json({ ok: true });
+    }
+
+    if (path === '/api/admin/role' && method === 'POST') {
+      if (!user || !(myRole === 'owner' || myRole === 'admin')) return json({ error: 'Brak dostępu.' }, 403);
+      let body = {};
+      try { body = await request.json(); } catch {}
+      const username = String(body.username || '').trim();
+      const role = String(body.role || '').trim();
+      if (!['user', 'admin', 'owner'].includes(role)) return json({ error: 'Zła rola.' }, 400);
+      const target = await getUserByLogin(env, username);
+      if (!target) return json({ error: 'Nie ma takiego konta.' }, 404);
+      if (target.username.toLowerCase() === user.username.toLowerCase()) return json({ error: 'Nie można zmienić sobie roli.' }, 400);
+      if (myRole === 'admin' && (roleOf(target) === 'owner' || role === 'owner')) return json({ error: 'Admin nie może zmieniać roli właścicielom.' }, 403);
+      const rec = { username: target.username, number: target.number, hash: target.hash, role };
+      await env.CCS.put('user:' + target.username.toLowerCase(), JSON.stringify(rec));
+      return json({ ok: true });
+    }
+
     if (path === '/api/check' && method === 'POST') {
       if (!user) return json({ error: 'Nie zalogowano.' }, 401);
       let body = {};
@@ -454,7 +610,7 @@ async function handle(request, env) {
           if (code) requests.push({ username: target, code });
         }
       }
-      return json({ user, messages: mine.slice(-500), resetRequests: requests });
+      return json({ user, role: roleOf(await getUserByLogin(env, user.username)), messages: mine.slice(-500), resetRequests: requests });
     }
 
     if (path === '/api/send' && method === 'POST') {
