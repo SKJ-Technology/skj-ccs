@@ -1,4 +1,4 @@
-const PASSWORD_HASH = '612d7e84ef9417e32a9cc0033f724365315c6fa1c8607015ca2afcbe299207cb';
+const PASSWORD_HASH = '9c48055a3d96d66a6df8586705d5b60b850d3aa09f3977f22effdfaf2e2aeb73'; // sha256(pbkdf2-sha256('1tseT', SALT, 150000))
 const SALT = 'skj-ccs-v1-salt';
 const ITER = 150000;
 const TTL = 172800; // 2 dni
@@ -14,9 +14,8 @@ function json(data, status = 200, headers = {}) {
 function hex(buf) {
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
-async function pbkdf2(password) {
-  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
-  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: new TextEncoder().encode(SALT), iterations: ITER, hash: 'SHA-256' }, key, 256);
+async function sha256Hex(text) {
+  const bits = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
   return hex(bits);
 }
 function safeEqual(a, b) {
@@ -121,9 +120,18 @@ async function refresh(){
 }
 function showLogin(){$('#app').classList.add('hidden');$('#login').classList.remove('hidden')}
 function showApp(){$('#login').classList.add('hidden');$('#app').classList.remove('hidden');refresh()}
+const SALT='skj-ccs-v1-salt', ITER=150000;
+async function deriveHash(pw){
+  const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']);
+  const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:new TextEncoder().encode(SALT),iterations:ITER,hash:'SHA-256'},key,256);
+  return [...new Uint8Array(bits)].map(b=>b.toString(16).padStart(2,'0')).join('');
+}
 $('#lform').addEventListener('submit',async e=>{
   e.preventDefault();$('#lerr').textContent='';
-  const {ok,d}=await api('/api/login',{method:'POST',body:JSON.stringify({username:$('#u').value.trim(),password:$('#p').value})});
+  const user=$('#u').value.trim(); const pw=$('#p').value;
+  let passhash='';
+  try{ passhash=await deriveHash(pw); }catch(err){ $('#lerr').textContent='Przeglądarka nie obsługuje bezpiecznego logowania.'; return; }
+  const {ok,d}=await api('/api/login',{method:'POST',body:JSON.stringify({username:user,passhash})});
   if(ok){$('#p').value='';showApp();} else $('#lerr').textContent=d.error||'Nie udało się zalogować.';
 });
 $('#out').addEventListener('click',async()=>{await api('/api/logout',{method:'POST',body:'{}'});showLogin()});
@@ -141,6 +149,12 @@ api('/api/state').then(r=>{if(r.ok)showApp();});
 
 export default {
   async fetch(request, env) {
+    try { return await handle(request, env); }
+    catch (e) { return json({ error: 'Błąd serwera: ' + (e && e.message ? e.message : e) }, 500); }
+  },
+};
+
+async function handle(request, env) {
     const url = new URL(request.url);
     const path = url.pathname;
     const method = request.method;
@@ -151,9 +165,10 @@ export default {
       let body = {};
       try { body = await request.json(); } catch {}
       const username = String(body.username || '').trim();
-      const password = String(body.password || '');
+      const passhash = String(body.passhash || '').trim().toLowerCase();
       if (username !== USER.username) return json({ error: 'Nieprawidłowy login lub hasło.' }, 401);
-      const hash = await pbkdf2(password);
+      if (!/^[0-9a-f]{64}$/.test(passhash)) return json({ error: 'Nieprawidłowy login lub hasło.' }, 401);
+      const hash = await sha256Hex(passhash);
       if (!safeEqual(hash, PASSWORD_HASH)) return json({ error: 'Nieprawidłowy login lub hasło.' }, 401);
       const sid = hex(crypto.getRandomValues(new Uint8Array(24)));
       await env.CCS.put('session:' + sid, JSON.stringify({ username: USER.username, number: USER.number }), { expirationTtl: TTL });
@@ -194,5 +209,4 @@ export default {
     }
 
     return json({ error: 'Not found' }, 404);
-  },
-};
+}
