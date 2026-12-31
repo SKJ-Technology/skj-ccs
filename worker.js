@@ -1,6 +1,7 @@
 const SALT = 'skj-ccs-v1-salt';
 const ITER = 150000;
 const TTL = 172800; // 2 dni
+const DAILY_MSG_LIMIT = 300;
 // hash = sha256(pbkdf2-sha256(hasło, SALT, 150000))
 // konta i książka adresowa w KV (user:<login>, number:<numer>); wiadomości w skrzynkach box:<numer>
 const USERS_SEED = [
@@ -63,6 +64,8 @@ async function ensureSeeded(env) {
   }
   await env.CCS.put('seed:v1', '1');
   await env.CCS.put('users:index', JSON.stringify(USERS_SEED.map((u) => u.username.toLowerCase())));
+  const nm = {}; for (const u of USERS_SEED) nm[u.number] = u.username;
+  await env.CCS.put('names', JSON.stringify(nm));
 }
 const VAULT_KEY_SEED = 'skj-ccs-vault-2026';
 async function vaultKey() {
@@ -150,6 +153,28 @@ async function getIndex(env) {
 }
 async function setIndex(env, names) {
   await env.CCS.put('users:index', JSON.stringify(names));
+}
+function dayKey() {
+  try { return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Warsaw' }).format(new Date()); }
+  catch (e) { return new Date().toISOString().slice(0, 10); }
+}
+async function getUsedToday(env) {
+  const v = await env.CCS.get('cnt:' + dayKey());
+  return parseInt(v || '0', 10) || 0;
+}
+async function getNameMap(env) {
+  const raw = await env.CCS.get('names');
+  if (raw) { try { return JSON.parse(raw) || {}; } catch {} }
+  const map = {};
+  const names = await getIndex(env);
+  for (const n of names) { const u = await getUserByLogin(env, n); if (u) map[u.number] = u.username; }
+  try { await env.CCS.put('names', JSON.stringify(map)); } catch (e) {}
+  return map;
+}
+async function setName(env, number, username) {
+  const map = await getNameMap(env);
+  map[number] = username;
+  try { await env.CCS.put('names', JSON.stringify(map)); } catch (e) {}
 }
 async function readResetMap(env) {
   const raw = await env.CCS.get('resetreqs');
@@ -255,7 +280,7 @@ function head(title) {
 const CHLOG_DLG = `<div id="chlogdlg" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:16px">
   <div style="width:min(100%,400px);max-height:85vh;overflow:auto;background:#14141c;border:1px solid #2a2a36;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:8px">
     <b style="font-size:16px">Changelog</b>
-    <div style="font-size:14px;color:#bbb;line-height:1.5"><b>0.2.1</b> — Większe zabezpieczenia przed wyciekami! Od teraz konta mają inne interfejsy i pliki niż konta administratorów<br>• czat długi przewija się w okienku czatu, a nie rozciąga strony<br>• nowa wiadomość podnosi czat na górę listy<br><br><b>0.2</b> — pierwsza aktualizacja<br>• konta i książka adresowa w bazie (nie w kodzie)<br>• panel „Zarządzaj użytkownikami” dla Test1 i adminów: tworzenie kont z numerem -PL.000000001, usuwanie, role Admin i Właściciel<br>• odzyskiwanie hasła kodem widocznym tylko na koncie Test1<br>• PWA — można zainstalować jako aplikację<br>• wysłane wiadomości czekające na serwer nie znikają po odświeżeniu<br>• tworzenie konta z własnym hasłem (wpisywanym dwa razy)<br>• prośby o reset hasła widzą wszyscy admini i właściciele<br>• nazwa czatu: numer • nazwa użytkownika<br>• admin/właściciel może zmienić hasło innemu kontu (przycisk „Hasło” w panelu)<br>• nazwa konta nie może zawierać spacji<br>• właściciel ma guzik „Podgląd hasła” w panelu (pyta o hasło zalogowanego konta); hasła w bazie są zaszyfrowane, a po 5 złych próbach podgląd blokuje się na 15 minut<br>• przy tworzeniu konta można wybrać prefiks -TS. (wtedy numer ma 2 cyfry, np. -TS.03)<br>• poprawka wyglądu nagłówka na telefonie (przyciski nie nachodzą na pasek)<br>• wersja 0.1: logowanie, czaty, zmiana hasła</div>
+    <div style="font-size:14px;color:#bbb;line-height:1.5"><b>0.2.1</b> — Większe zabezpieczenia przed wyciekami! Od teraz konta mają inne interfejsy i pliki niż konta administratorów<br>• czat długi przewija się w okienku czatu, a nie rozciąga strony<br>• nowa wiadomość podnosi czat na górę listy<br>• licznik wiadomości nad czatami i dzienny limit 300 wiadomości (gdy 0, wysyłanie zablokowane do jutra)<br>• odświeżanie co 10 s zamiast co 3 s i mniej odczytów z bazy<br><br><b>0.2</b> — pierwsza aktualizacja<br>• konta i książka adresowa w bazie (nie w kodzie)<br>• panel „Zarządzaj użytkownikami” dla Test1 i adminów: tworzenie kont z numerem -PL.000000001, usuwanie, role Admin i Właściciel<br>• odzyskiwanie hasła kodem widocznym tylko na koncie Test1<br>• PWA — można zainstalować jako aplikację<br>• wysłane wiadomości czekające na serwer nie znikają po odświeżeniu<br>• tworzenie konta z własnym hasłem (wpisywanym dwa razy)<br>• prośby o reset hasła widzą wszyscy admini i właściciele<br>• nazwa czatu: numer • nazwa użytkownika<br>• admin/właściciel może zmienić hasło innemu kontu (przycisk „Hasło” w panelu)<br>• nazwa konta nie może zawierać spacji<br>• właściciel ma guzik „Podgląd hasła” w panelu (pyta o hasło zalogowanego konta); hasła w bazie są zaszyfrowane, a po 5 złych próbach podgląd blokuje się na 15 minut<br>• przy tworzeniu konta można wybrać prefiks -TS. (wtedy numer ma 2 cyfry, np. -TS.03)<br>• poprawka wyglądu nagłówka na telefonie (przyciski nie nachodzą na pasek)<br>• wersja 0.1: logowanie, czaty, zmiana hasła</div>
     <button class="small" id="chlogclose" type="button">Zamknij</button>
   </div>
 </div>`;
@@ -352,7 +377,7 @@ const PWD_DLG = `<div id="pwddlg" class="hidden" style="position:fixed;inset:0;b
 
 const COMMON_JS = `
 const $=s=>document.querySelector(s);
-let ME=null, PEER=null, MSGS=[], PENDING=[], NAMES={}, ROLE='user', USERLIST=[], LASTCODE=null;
+let ME=null, PEER=null, MSGS=[], PENDING=[], NAMES={}, ROLE='user', USERLIST=[], LASTCODE=null, QUOTA=null;
 function label(p){ return NAMES[p] ? p+' • '+NAMES[p] : p; }
 function esc(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 async function api(path,opt){const r=await fetch(path,{headers:{'content-type':'application/json'},...opt});const d=await r.json().catch(()=>({}));return {ok:r.ok,status:r.status,d}}
@@ -410,13 +435,15 @@ async function refresh(){
   savePending();
   ROLE=d.role||'user';
   $('#me').textContent=' · '+d.user.number+' ('+d.user.username+')'+(ROLE==='owner'?' · właściciel':(ROLE==='admin'?' · admin':''));
+  if(d.quota){ QUOTA=d.quota.remaining; const q=$('#quota'); if(q) q.textContent='Wiadomości do końca dzisiejszego działania CCS (spokojnie, jutro wróci): '+d.quota.remaining; }
   if(window.onState) window.onState(d);
   if(PEER) renderChat(); else renderList();
 }
 async function send(){
   const text=$('#text').value.trim(); if(!text||!PEER) return;
+  if(QUOTA!==null && QUOTA<=0){ $('#note').textContent='Limit wiadomości na dziś wyczerpany — spokojnie, jutro wróci.'; return; }
   const {ok,status,d}=await api('/api/send',{method:'POST',body:JSON.stringify({to:PEER,text})});
-  if(!ok){$('#note').textContent=status===404?('Error 404 · Osoba nie istnieje: '+PEER):(d.error||'Błąd wysyłania');return;}
+  if(!ok){$('#note').textContent=status===404?('Error 404 · Osoba nie istnieje: '+PEER):(d.error||'Błąd wysyłania'); if(status===429 && QUOTA!==null) QUOTA=0; return;}
   $('#text').value='';
   const sent={id:d.id||('local:'+Date.now()),from:ME.number,to:PEER,text,ts:d.ts||Date.now(),pending:true};
   MSGS.push(sent); PENDING.push(sent); savePending();
@@ -449,7 +476,7 @@ $('#pwdok').addEventListener('click',async()=>{
 $('#chlogbtn2').addEventListener('click',()=>$('#chlogdlg').classList.remove('hidden'));
 $('#chlogclose').addEventListener('click',()=>$('#chlogdlg').classList.add('hidden'));
 refresh();
-setInterval(()=>{ if(ME && !document.hidden) refresh(); }, 3000);
+setInterval(()=>{ if(ME && !document.hidden) refresh(); }, 10000);
 if('serviceWorker' in navigator){ navigator.serviceWorker.register('/sw.js').catch(()=>{}); }
 `;
 
@@ -596,6 +623,7 @@ function appPage(kind) {
 <div id="app">
   <header><b>SKJ CCS 0.2.1<span class="num" id="me"></span></b>` + (admin ? '<button class="small hidden" id="admbtn">Zarządzaj użytkownikami</button>' : '') + `<button class="small" id="chlogbtn2">Changelog</button><button class="small" id="pwdbtn">Zmień hasło</button><button class="small" id="out">Wyloguj</button></header>
   <div id="chats">
+    <div id="quota" style="font-size:12px;color:#a6a6b8;text-align:center;padding:2px 6px"></div>
     <div id="chatlist" style="display:flex;flex-direction:column;gap:8px"></div>
     <div class="newbar">
       <input id="newnum" placeholder="Numer, np. -TS.02" autocomplete="off" autocapitalize="characters">
@@ -761,6 +789,7 @@ async function handle(request, env) {
       await env.CCS.put('number:' + number, username);
       const idx = await getIndex(env);
       if (!idx.includes(username.toLowerCase())) { idx.push(username.toLowerCase()); await setIndex(env, idx); }
+      await setName(env, number, username);
       if (typeof body.pw === 'string' && body.pw.length) await env.CCS.put('vault:' + username.toLowerCase(), await encryptPw(body.pw));
       return json({ ok: true, username, number });
     }
@@ -783,6 +812,7 @@ async function handle(request, env) {
       if (rmapD[target.username.toLowerCase()]) { delete rmapD[target.username.toLowerCase()]; await putResetMap(env, rmapD); }
       const idxD = await getIndex(env);
       await setIndex(env, idxD.filter((n) => n !== target.username.toLowerCase()));
+      const nmD = await getNameMap(env); delete nmD[target.number]; try { await env.CCS.put('names', JSON.stringify(nmD)); } catch (e) {}
       return json({ ok: true });
     }
 
@@ -866,13 +896,16 @@ async function handle(request, env) {
         const rmapS = await readResetMap(env);
         for (const k of Object.keys(rmapS)) requests.push({ username: k, code: rmapS[k].code });
       }
+      const allNames = await getNameMap(env);
       const peerNums = {};
       peerNums[user.number] = user.username;
       for (const m of mine) {
-        if (!peerNums[m.from]) { const a = await getUserByNumber(env, m.from); if (a) peerNums[m.from] = a.username; }
-        if (!peerNums[m.to]) { const b = await getUserByNumber(env, m.to); if (b) peerNums[m.to] = b.username; }
+        if (!peerNums[m.from] && allNames[m.from]) peerNums[m.from] = allNames[m.from];
+        if (!peerNums[m.to] && allNames[m.to]) peerNums[m.to] = allNames[m.to];
       }
-      return json({ user, role: myRoleNow, names: peerNums, messages: mine.slice(-500), resetRequests: requests });
+      const usedToday = await getUsedToday(env);
+      const quota = { remaining: Math.max(0, DAILY_MSG_LIMIT - usedToday), limit: DAILY_MSG_LIMIT };
+      return json({ user, role: myRoleNow, names: peerNums, messages: mine.slice(-500), resetRequests: requests, quota });
     }
 
     if (path === '/api/send' && method === 'POST') {
@@ -884,6 +917,9 @@ async function handle(request, env) {
       if (!text) return json({ error: 'Pusta wiadomość.' }, 400);
       const target = await getUserByNumber(env, to);
       if (!target) return json({ error: 'Osoba nie istnieje', code: 404, to }, 404);
+      const usedToday = await getUsedToday(env);
+      if (usedToday >= DAILY_MSG_LIMIT) return json({ error: 'Limit wiadomości na dziś wyczerpany — spokojnie, jutro wróci.' }, 429);
+      await env.CCS.put('cnt:' + dayKey(), String(usedToday + 1));
       const ts = Date.now();
       const id = 'msg:' + ts + ':' + hex(crypto.getRandomValues(new Uint8Array(4)));
       const msg = { id, from: user.number, to: target.number, text, ts };
