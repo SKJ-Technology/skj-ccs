@@ -25,7 +25,7 @@ const MANIFEST = {
 };
 const SITEMAP_XML = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url>\n    <loc>https://ccs.skj-tech.online/</loc>\n    <lastmod>2026-12-31</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>1.0</priority>\n  </url>\n</urlset>\n';
 const ROBOTS_TXT = 'User-agent: *\nAllow: /\n\nSitemap: https://ccs.skj-tech.online/sitemap.xml\n';
-const SW_JS = "const CACHE = 'skj-ccs-v1';\nself.addEventListener('install', (e) => { self.skipWaiting(); });\nself.addEventListener('activate', (e) => { e.waitUntil(self.clients.claim()); });\nself.addEventListener('fetch', (e) => {\n  if (e.request.method !== 'GET') return;\n  e.respondWith(\n    fetch(e.request).then((r) => {\n      const copy = r.clone();\n      caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});\n      return r;\n    }).catch(() => caches.match(e.request))\n  );\n});\n";
+const SW_JS = "const CACHE = 'skj-ccs-v2';\nself.addEventListener('install', (e) => { self.skipWaiting(); });\nself.addEventListener('activate', (e) => { e.waitUntil(self.clients.claim()); });\nself.addEventListener('fetch', (e) => {\n  if (e.request.method !== 'GET') return;\n  const u = new URL(e.request.url);\n  if (u.pathname === '/manifest.webmanifest' || u.pathname.startsWith('/icon-')) {\n    e.respondWith(fetch(e.request).then((r) => { const c = r.clone(); caches.open(CACHE).then((k) => k.put(e.request, c)).catch(() => {}); return r; }).catch(() => caches.match(e.request)));\n  }\n});\n";
 
 function json(data, status = 200, headers = {}) {
   return new Response(JSON.stringify(data), {
@@ -135,26 +135,14 @@ function png(b64) {
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
   return new Response(bytes, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } });
 }
+function redirect(loc) {
+  return new Response(null, { status: 302, headers: { Location: loc, 'cache-control': 'no-store' } });
+}
 function html(body) {
   return new Response(body, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; frame-ancestors 'none'" } });
 }
 
-const PAGE = `<!DOCTYPE html>
-<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>SKJ CCS 0.2 — Cheap Communication Service</title>
-<meta name="theme-color" content="#0b0b0f">
-<meta name="description" content="SKJ CCS — prosty komunikator po numerze: czaty, konta i książka adresowa. Numer zamiast telefonu, np. -PL.000000001.">
-<meta name="robots" content="index, follow">
-<link rel="canonical" href="https://ccs.skj-tech.online/">
-<meta property="og:title" content="SKJ CCS 0.2 — Cheap Communication Service">
-<meta property="og:description" content="Prosty komunikator po numerze: czaty, konta i książka adresowa.">
-<meta property="og:url" content="https://ccs.skj-tech.online/">
-<meta property="og:type" content="website">
-<link rel="manifest" href="/manifest.webmanifest">
-<link rel="icon" href="/icon-192.png">
-<link rel="apple-touch-icon" href="/icon-192.png">
-<style>
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+const CSS = `*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:#0b0b0f;color:#e9e9f0;font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
 button,input,textarea{font:inherit}
 button{cursor:pointer}
@@ -189,55 +177,34 @@ header b{flex:1 1 100%;font-size:15px}
 #bar{display:flex;gap:8px;padding:10px 12px max(10px,env(safe-area-inset-bottom));border-top:1px solid #22222e;background:#101018}
 #text{flex:1}
 #send{width:52px;flex:0 0 auto;border:0;border-radius:12px;background:linear-gradient(135deg,#6ea8fe,#c084fc);color:#111;font-weight:800}
-#note{font-size:12px;color:#ff8a8a;padding:0 14px 8px;text-align:center;min-height:16px}
-</style></head><body>
-<main>
-<div id="login">
-  <div class="logo">SKJ CCS</div>
-  <p class="sub">Cheap Communication Service · wersja 0.2</p>
-  <form class="card" id="lform">
-    <input id="u" autocomplete="username" placeholder="Login" value="">
-    <input id="p" type="password" autocomplete="current-password" placeholder="Hasło">
-    <button class="btn" type="submit">Zaloguj</button>
-    <button class="small" id="forgot" type="button" style="background:none;border:0;color:#b4b4c4">Zapomniałem hasła 😭😭😭</button>
-    <button class="small" id="chlogbtn" type="button" style="background:none;border:0;color:#b4b4c4">Changelog</button>
-    <div class="err" id="lerr"></div>
-  </form>
-</div>
-<div id="app" class="hidden">
-  <header><b>SKJ CCS 0.2<span class="num" id="me"></span></b><button class="small hidden" id="admbtn">Zarządzaj użytkownikami</button><button class="small" id="chlogbtn2">Changelog</button><button class="small" id="pwdbtn">Zmień hasło</button><button class="small" id="out">Wyloguj</button></header>
-  <div id="chats">
-    <div id="chatlist" style="display:flex;flex-direction:column;gap:8px"></div>
-    <div class="newbar">
-      <input id="newnum" placeholder="Numer, np. -TS.02" autocomplete="off" autocapitalize="characters">
-      <button class="small" id="newbtn" type="button">Nowy czat</button>
-    </div>
-    <div id="note"></div>
+#note{font-size:12px;color:#ff8a8a;padding:0 14px 8px;text-align:center;min-height:16px}`;
+function head(title) {
+  return `<!DOCTYPE html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>${title}</title>
+<meta name="theme-color" content="#0b0b0f">
+<meta name="description" content="SKJ CCS — prosty komunikator po numerze: czaty, konta i książka adresowa. Numer zamiast telefonu, np. -PL.000000001.">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://ccs.skj-tech.online/">
+<meta property="og:title" content="SKJ CCS 0.2.1 — Cheap Communication Service">
+<meta property="og:description" content="Prosty komunikator po numerze: czaty, konta i książka adresowa.">
+<meta property="og:url" content="https://ccs.skj-tech.online/">
+<meta property="og:type" content="website">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<style>${CSS}</style></head><body>`;
+}
+
+const CHLOG_DLG = `<div id="chlogdlg" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:16px">
+  <div style="width:min(100%,400px);max-height:85vh;overflow:auto;background:#14141c;border:1px solid #2a2a36;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:8px">
+    <b style="font-size:16px">Changelog</b>
+    <div style="font-size:14px;color:#bbb;line-height:1.5"><b>0.2.1</b> — Większe zabezpieczenia przed wyciekami! Od teraz konta mają inne interfejsy i pliki niż konta administratorów<br><br><b>0.2</b> — pierwsza aktualizacja<br>• konta i książka adresowa w bazie (nie w kodzie)<br>• panel „Zarządzaj użytkownikami” dla Test1 i adminów: tworzenie kont z numerem -PL.000000001, usuwanie, role Admin i Właściciel<br>• odzyskiwanie hasła kodem widocznym tylko na koncie Test1<br>• PWA — można zainstalować jako aplikację<br>• wysłane wiadomości czekające na serwer nie znikają po odświeżeniu<br>• tworzenie konta z własnym hasłem (wpisywanym dwa razy)<br>• prośby o reset hasła widzą wszyscy admini i właściciele<br>• nazwa czatu: numer • nazwa użytkownika<br>• admin/właściciel może zmienić hasło innemu kontu (przycisk „Hasło” w panelu)<br>• nazwa konta nie może zawierać spacji<br>• właściciel ma guzik „Podgląd hasła” w panelu (pyta o hasło zalogowanego konta); hasła w bazie są zaszyfrowane, a po 5 złych próbach podgląd blokuje się na 15 minut<br>• przy tworzeniu konta można wybrać prefiks -TS. (wtedy numer ma 2 cyfry, np. -TS.03)<br>• poprawka wyglądu nagłówka na telefonie (przyciski nie nachodzą na pasek)<br>• wersja 0.1: logowanie, czaty, zmiana hasła</div>
+    <button class="small" id="chlogclose" type="button">Zamknij</button>
   </div>
-  <div id="chatview" class="hidden">
-    <div style="display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid #22222e;background:#101018">
-      <button class="small" id="back">←</button><b id="peer" style="font-size:15px"></b>
-    </div>
-    <div id="msgs"></div>
-    <div id="bar">
-      <input id="text" placeholder="Wiadomość…" autocomplete="off">
-      <button id="send" type="button">➤</button>
-    </div>
-  </div>
-</div>
-</main>
-<div id="pwddlg" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:20px">
-  <div style="width:min(100%,360px);background:#14141c;border:1px solid #2a2a36;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:10px">
-    <b style="font-size:16px">Zmień hasło</b>
-    <input id="oldpw" type="password" autocomplete="current-password" placeholder="Stare hasło">
-    <input id="newpw" type="password" autocomplete="new-password" placeholder="Nowe hasło (min. 5 znaków)">
-    <input id="newpw2" type="password" autocomplete="new-password" placeholder="Powtórz nowe hasło">
-    <button class="btn" id="pwdok" type="button">Zmień</button>
-    <button class="small" id="pwdcancel" type="button">Anuluj</button>
-    <div class="err" id="pwderr"></div>
-  </div>
-</div>
-<div id="recdlg" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:20px">
+</div>`;
+
+const REC_DLG = `<div id="recdlg" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:20px">
   <div style="width:min(100%,360px);background:#14141c;border:1px solid #2a2a36;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:10px;text-align:center">
     <b style="font-size:16px">Odzyskiwanie dostępu</b>
     <div id="recmsg" style="font-size:14px;color:#bbb">Wpisz kod i nowe hasło.</div>
@@ -248,21 +215,204 @@ header b{flex:1 1 100%;font-size:15px}
     <button class="small" id="reccancel" type="button">Zamknij</button>
     <div class="err" id="recerr"></div>
   </div>
+</div>`;
+
+const LOGIN_JS = `
+const $=s=>document.querySelector(s);
+let RECUSER=null;
+const SALT='skj-ccs-v1-salt', ITER=150000;
+async function deriveHash(pw){
+  const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']);
+  const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:new TextEncoder().encode(SALT),iterations:ITER,hash:'SHA-256'},key,256);
+  return [...new Uint8Array(bits)].map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+async function api(path,opt){const r=await fetch(path,{headers:{'content-type':'application/json'},...opt});const d=await r.json().catch(()=>({}));return {ok:r.ok,status:r.status,d}}
+$('#chlogbtn').addEventListener('click',()=>$('#chlogdlg').classList.remove('hidden'));
+$('#chlogclose').addEventListener('click',()=>$('#chlogdlg').classList.add('hidden'));
+$('#lform').addEventListener('submit',async e=>{
+  e.preventDefault();$('#lerr').textContent='';
+  const user=$('#u').value.trim(); const pw=$('#p').value;
+  let passhash='';
+  try{ passhash=await deriveHash(pw); }catch(err){ $('#lerr').textContent='Przeglądarka nie obsługuje bezpiecznego logowania.'; return; }
+  const {ok,d}=await api('/api/login',{method:'POST',body:JSON.stringify({username:user,passhash})});
+  if(!ok){ $('#lerr').textContent=d.error||'Nie udało się zalogować.'; return; }
+  $('#p').value='';
+  location.href = d.role==='owner' ? '/chatPlus' : (d.role==='admin' ? '/chatForAdmins' : '/chat');
+});
+$('#forgot').addEventListener('click',async()=>{
+  $('#lerr').textContent='';
+  RECUSER=$('#u').value.trim();
+  if(!RECUSER){ $('#lerr').textContent='Wpisz login, żeby odzyskać hasło.'; return; }
+  const {ok,status}=await api('/api/forgot',{method:'POST',body:JSON.stringify({username:RECUSER})});
+  if(!ok){ $('#lerr').textContent=status===404?'Osoba nie istnieje':'Nie udało się'; return; }
+  $('#reccodein').value=''; $('#recnew').value=''; $('#recnew2').value=''; $('#recerr').textContent='';
+  $('#recmsg').textContent='Kod pojawi się u admina lub właściciela konta. Wpisz go tu i ustaw nowe hasło.';
+  $('#recdlg').classList.remove('hidden');
+});
+$('#recok').addEventListener('click',async()=>{
+  $('#recerr').textContent='';
+  const newpw=$('#recnew').value;
+  if(newpw.length<5){ $('#recerr').textContent='Nowe hasło musi mieć więcej niż 4 znaki.'; return; }
+  if(newpw!==$('#recnew2').value){ $('#recerr').textContent='Nowe hasła się różnią.'; return; }
+  const newhash=await deriveHash(newpw);
+  const {ok,d}=await api('/api/reset',{method:'POST',body:JSON.stringify({username:RECUSER,code:$('#reccodein').value.trim(),newhash,newplain:newpw})});
+  if(!ok){ $('#recerr').textContent=d.error||'Nie udało się ustawić hasła.'; return; }
+  $('#recdlg').classList.add('hidden');
+  $('#lerr').textContent='Hasło zmienione — zaloguj się nowym.';
+});
+$('#reccancel').addEventListener('click',()=>$('#recdlg').classList.add('hidden'));
+`;
+
+function loginPage() {
+  return head('SKJ CCS 0.2.1 — logowanie') + `
+<main>
+<div id="login">
+  <div class="logo">SKJ CCS</div>
+  <p class="sub">Cheap Communication Service · wersja 0.2.1</p>
+  <form class="card" id="lform">
+    <input id="u" autocomplete="username" placeholder="Login" value="">
+    <input id="p" type="password" autocomplete="current-password" placeholder="Hasło">
+    <button class="btn" type="submit">Zaloguj</button>
+    <button class="small" id="forgot" type="button" style="background:none;border:0;color:#b4b4c4">Zapomniałem hasła 😭😭😭</button>
+    <button class="small" id="chlogbtn" type="button" style="background:none;border:0;color:#b4b4c4">Changelog</button>
+    <div class="err" id="lerr"></div>
+  </form>
 </div>
-<div id="codedlg" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:20px">
-  <div style="width:min(100%,360px);background:#14141c;border:1px solid #2a2a36;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:10px;text-align:center">
+</main>
+` + REC_DLG + CHLOG_DLG + '<script>' + LOGIN_JS + '</script></body></html>';
+}
+
+const PWD_DLG = `<div id="pwddlg" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:20px">
+  <div style="width:min(100%,360px);background:#14141c;border:1px solid #2a2a36;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:10px">
+    <b style="font-size:16px">Zmień hasło</b>
+    <input id="oldpw" type="password" autocomplete="current-password" placeholder="Stare hasło">
+    <input id="newpw" type="password" autocomplete="new-password" placeholder="Nowe hasło (min. 5 znaków)">
+    <input id="newpw2" type="password" autocomplete="new-password" placeholder="Powtórz nowe hasło">
+    <button class="btn" id="pwdok" type="button">Zmień</button>
+    <button class="small" id="pwdcancel" type="button">Anuluj</button>
+    <div class="err" id="pwderr"></div>
+  </div>
+</div>`;
+
+const COMMON_JS = `
+const $=s=>document.querySelector(s);
+let ME=null, PEER=null, MSGS=[], PENDING=[], NAMES={}, ROLE='user', USERLIST=[], LASTCODE=null;
+function label(p){ return NAMES[p] ? p+' • '+NAMES[p] : p; }
+function esc(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+async function api(path,opt){const r=await fetch(path,{headers:{'content-type':'application/json'},...opt});const d=await r.json().catch(()=>({}));return {ok:r.ok,status:r.status,d}}
+async function sha256x(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');}
+const SALT='skj-ccs-v1-salt', ITER=150000;
+async function deriveHash(pw){
+  const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']);
+  const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:new TextEncoder().encode(SALT),iterations:ITER,hash:'SHA-256'},key,256);
+  return [...new Uint8Array(bits)].map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+function time(ts){return new Date(ts).toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'})}
+function partner(m){ return m.from===ME.number ? m.to : m.from; }
+function peers(){
+  const list=[];
+  for(const m of MSGS){ const p = partner(m); if(!list.includes(p)) list.push(p); }
+  return list;
+}
+function loadPending(num){ try{ PENDING=JSON.parse(localStorage.getItem('ccs_pending_'+num)||'[]'); }catch(e){ PENDING=[]; } }
+function savePending(){ try{ localStorage.setItem('ccs_pending_'+ME.number, JSON.stringify(PENDING)); }catch(e){} }
+function renderList(){
+  const box=$('#chatlist'); box.innerHTML='';
+  const ps=peers();
+  for(const p of ps){
+    const last=[...MSGS].reverse().find(m=>partner(m)===p);
+    const row=document.createElement('div'); row.className='row';
+    row.innerHTML='<div class="who"><b>'+esc(label(p))+'</b><span>'+esc(last?last.text:'')+'</span></div><span style="color:#9a9aac;font-size:11px">'+(last?time(last.ts):'')+'</span>';
+    row.addEventListener('click',()=>openChat(p));
+    box.appendChild(row);
+  }
+  if(!ps.length) box.innerHTML='<p style="color:#a6a6b8;font-size:13px;text-align:center;margin:16px 0">Brak czatów. Wpisz numer i zrób nowy czat.</p>';
+}
+function renderChat(){
+  const m=$('#msgs'); m.innerHTML='';
+  for(const x of MSGS){
+    if(partner(x)!==PEER) continue;
+    const el=document.createElement('div');
+    el.className='msg '+(x.from===ME.number?'out':'in');
+    el.innerHTML=esc(x.text)+'<span class="meta">'+time(x.ts)+'</span>';
+    m.appendChild(el);
+  }
+  m.scrollTop=m.scrollHeight;
+}
+function openChat(p){ PEER=p; $('#peer').textContent=label(p); $('#chatview').classList.remove('hidden'); $('#chats').classList.add('hidden'); renderChat(); }
+function backToList(){ PEER=null; $('#chatview').classList.add('hidden'); $('#chats').classList.remove('hidden'); renderList(); }
+async function refresh(){
+  const {ok,d}=await api('/api/state');
+  if(!ok || !d.user){ location.href='/'; return; }
+  if(!ME || ME.number!==d.user.number) loadPending(d.user.number);
+  ME=d.user; MSGS=(d.messages||[]).slice(); NAMES=d.names||{};
+  if(PEER) $('#peer').textContent=label(PEER);
+  const ids={}; for(const m of MSGS) ids[m.id]=1;
+  PENDING=PENDING.filter(p=>!ids[p.id]);
+  for(const p of PENDING) MSGS.push(p);
+  MSGS.sort((a,b)=>a.ts-b.ts);
+  savePending();
+  ROLE=d.role||'user';
+  $('#me').textContent=' · '+d.user.number+' ('+d.user.username+')'+(ROLE==='owner'?' · właściciel':(ROLE==='admin'?' · admin':''));
+  if(window.onState) window.onState(d);
+  if(PEER) renderChat(); else renderList();
+}
+async function send(){
+  const text=$('#text').value.trim(); if(!text||!PEER) return;
+  const {ok,status,d}=await api('/api/send',{method:'POST',body:JSON.stringify({to:PEER,text})});
+  if(!ok){$('#note').textContent=status===404?('Error 404 · Osoba nie istnieje: '+PEER):(d.error||'Błąd wysyłania');return;}
+  $('#text').value='';
+  const sent={id:d.id||('local:'+Date.now()),from:ME.number,to:PEER,text,ts:d.ts||Date.now(),pending:true};
+  MSGS.push(sent); PENDING.push(sent); savePending();
+  renderChat(); await refresh();
+}
+$('#out').addEventListener('click',async()=>{ await api('/api/logout',{method:'POST',body:'{}'}); location.href='/'; });
+$('#back').addEventListener('click',backToList);
+$('#newbtn').addEventListener('click',async()=>{
+  $('#note').textContent='';
+  const num=$('#newnum').value.trim().split(' ').join('');
+  if(!num) return;
+  const {ok,status}=await api('/api/check',{method:'POST',body:JSON.stringify({number:num})});
+  if(!ok){$('#note').textContent=(status===404?'Error 404 · Osoba nie istnieje: ':'Błąd: ')+num;return;}
+  $('#newnum').value=''; openChat(num);
+});
+$('#send').addEventListener('click',send);
+$('#text').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();send();}});
+$('#pwdbtn').addEventListener('click',()=>{ $('#pwderr').textContent=''; $('#oldpw').value=''; $('#newpw').value=''; $('#newpw2').value=''; $('#pwddlg').classList.remove('hidden'); });
+$('#pwdcancel').addEventListener('click',()=>$('#pwddlg').classList.add('hidden'));
+$('#pwdok').addEventListener('click',async()=>{
+  $('#pwderr').textContent='';
+  const oldpw=$('#oldpw').value, newpw=$('#newpw').value;
+  if(newpw.length<5){ $('#pwderr').textContent='Nowe hasło musi mieć więcej niż 4 znaki.'; return; }
+  if(newpw!==$('#newpw2').value){ $('#pwderr').textContent='Nowe hasła się różnią.'; return; }
+  const oldhash=await deriveHash(oldpw), newhash=await deriveHash(newpw);
+  const {ok,d}=await api('/api/password',{method:'POST',body:JSON.stringify({oldhash,newhash,newplain:newpw})});
+  if(!ok){ $('#pwderr').textContent=d.error||'Nie udało się zmienić hasła.'; return; }
+  $('#pwddlg').classList.add('hidden');
+});
+$('#chlogbtn2').addEventListener('click',()=>$('#chlogdlg').classList.remove('hidden'));
+$('#chlogclose').addEventListener('click',()=>$('#chlogdlg').classList.add('hidden'));
+refresh();
+setInterval(()=>{ if(ME && !document.hidden) refresh(); }, 3000);
+if('serviceWorker' in navigator){ navigator.serviceWorker.register('/sw.js').catch(()=>{}); }
+`;
+
+const CODEDLG = `<div id="codedlg" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:20px">
+  <div style="width:min(100%,360px);background:#14141c;border:1px solid #2a2a36;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:12px;text-align:center">
     <b style="font-size:16px">Prośby o reset hasła</b>
     <div style="font-size:14px;color:#bbb">Ktoś zapomniał hasła. Kod dla konta:</div>
     <div id="codeval" style="font-size:30px;font-weight:800;letter-spacing:4px;color:#c084fc"></div>
     <button class="small" id="codeclose" type="button">Zamknij</button>
   </div>
-</div>
-<div id="admindlg" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:16px">
+</div>`;
+
+function adminDlg(kind) {
+  const own = kind === 'owner';
+  return `<div id="admindlg" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:16px">
   <div style="width:min(100%,420px);max-height:90vh;overflow:auto;background:#14141c;border:1px solid #2a2a36;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px">
     <b style="font-size:16px">Użytkownicy</b>
     <div id="userlist" style="display:flex;flex-direction:column;gap:8px"></div>
-    <button class="small hidden" id="revealbtn" type="button">Podgląd hasła</button>
-    <div id="pwdview" style="font-size:13px;color:#bbb;line-height:1.5"></div>
+    ` + (own ? '<button class="small" id="revealbtn" type="button">Podgląd hasła</button>\n    <div id="pwdview" style="font-size:13px;color:#bbb;line-height:1.5"></div>' : '') + `
     <b style="font-size:14px;margin-top:6px">Utwórz konto</b>
     <input id="newuser" placeholder="Nazwa użytkownika" autocomplete="off">
     <input id="newpass" type="password" autocomplete="new-password" placeholder="Hasło (min. 5 znaków)">
@@ -275,32 +425,20 @@ header b{flex:1 1 100%;font-size:15px}
     <div class="err" id="adminerr"></div>
     <button class="small" id="adminclose" type="button">Zamknij</button>
   </div>
-</div>
-<div id="chlogdlg" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:16px">
-  <div style="width:min(100%,400px);max-height:85vh;overflow:auto;background:#14141c;border:1px solid #2a2a36;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:8px">
-    <b style="font-size:16px">Changelog</b>
-    <div style="font-size:14px;color:#bbb;line-height:1.5">0.2 — pierwsza aktualizacja<br>• konta i książka adresowa w bazie (nie w kodzie)<br>• panel „Zarządzaj użytkownikami” dla Test1 i adminów: tworzenie kont z numerem -PL.000000001, usuwanie, role Admin i Właściciel<br>• odzyskiwanie hasła kodem widocznym tylko na koncie Test1<br>• PWA — można zainstalować jako aplikację<br>• wysłane wiadomości czekające na serwer nie znikają po odświeżeniu<br>• tworzenie konta z własnym hasłem (wpisywanym dwa razy)<br>• prośby o reset hasła widzą wszyscy admini i właściciele<br>• nazwa czatu: numer • nazwa użytkownika<br>• admin/właściciel może zmienić hasło innemu kontu (przycisk „Hasło” w panelu)<br>• nazwa konta nie może zawierać spacji<br>• właściciel ma guzik „Podgląd hasła” w panelu (pyta o hasło zalogowanego konta); hasła w bazie są zaszyfrowane, a po 5 złych próbach podgląd blokuje się na 15 minut<br>• przy tworzeniu konta można wybrać prefiks -TS. (wtedy numer ma 2 cyfry, np. -TS.03)<br>• poprawka wyglądu nagłówka na telefonie (przyciski nie nachodzą na pasek)<br>• wersja 0.1: logowanie, czaty, zmiana hasła</div>
-    <button class="small" id="chlogclose" type="button">Zamknij</button>
-  </div>
-</div>
-<script>
-const $=s=>document.querySelector(s);
-let ME=null, PEER=null, MSGS=[], PENDING=[], RECUSER=null, LASTCODE=null;
-let ROLE='user', USERLIST=[], NAMES={};
-function label(p){ return NAMES[p] ? p+' • '+NAMES[p] : p; }
+</div>` + CODEDLG;
+}
+
+const ADMIN_JS = `
 const PREFIXES=['PL','US','GB','DE','FR','ES','IT','SK','CZ','UA','LT','NL','SE','NO','CA','AU','JP','BR','IN','TS'];
 function showResetRequests(reqs){
   const sig=reqs.map(r=>r.username+':'+r.code).join(',');
   if(LASTCODE===sig && !$('#codedlg').classList.contains('hidden')) return;
   LASTCODE=sig;
-  $('#codeval').innerHTML=reqs.map(r=>'<div style="font-size:16px;color:#8a8a99">'+r.username+'</div><div>'+r.code+'</div>').join('<div style="height:10px"></div>');
+  $('#codeval').innerHTML=reqs.map(r=>'<div style="font-size:16px;color:#a6a6b8">'+esc(r.username)+'</div><div>'+esc(r.code)+'</div>').join('<div style="height:10px"></div>');
   $('#codedlg').classList.remove('hidden');
 }
 $('#codeclose').addEventListener('click',()=>$('#codedlg').classList.add('hidden'));
-$('#chlogbtn').addEventListener('click',()=>$('#chlogdlg').classList.remove('hidden'));
-$('#chlogbtn2').addEventListener('click',()=>$('#chlogdlg').classList.remove('hidden'));
-$('#chlogclose').addEventListener('click',()=>$('#chlogdlg').classList.add('hidden'));
-async function sha256x(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');}
+window.onState = d => { if(d.resetRequests && d.resetRequests.length) showResetRequests(d.resetRequests); else LASTCODE=null; };
 function nextFree(prefix){
   const len=prefix==='TS'?2:9;
   const used=USERLIST.filter(u=>u.number.startsWith('-'+prefix+'.')).map(u=>parseInt(u.number.split('.')[1],10)||0);
@@ -356,16 +494,8 @@ async function loadUsers(){
   USERLIST=d.users||[]; $('#adminerr').textContent=''; renderUsers();
   $('#newnumber').value=nextFree($('#newprefix').value);
 }
-$('#admbtn').addEventListener('click',()=>{ $('#adminerr').textContent=''; $('#pwdview').innerHTML=''; $('#revealbtn').classList.toggle('hidden', ROLE!=='owner'); $('#admindlg').classList.remove('hidden'); loadUsers(); });
-$('#revealbtn').addEventListener('click',async()=>{
-  $('#adminerr').textContent=''; $('#pwdview').innerHTML='';
-  const pw=prompt('Podaj hasło aktualnie zalogowanego użytkownika:');
-  if(pw===null) return;
-  const ph=await deriveHash(pw);
-  const r=await api('/api/admin/reveal',{method:'POST',body:JSON.stringify({passhash:ph})});
-  if(!r.ok){ $('#adminerr').textContent=r.d.error||'Nie udało się pokazać haseł.'; return; }
-  $('#pwdview').innerHTML=r.d.users.map(u=>'<div>'+esc(u.username)+' <span style="color:#9a9aac">'+esc(u.number)+'</span>: '+(u.password?esc(u.password):'<span style="color:#6a6a7a">(brak)</span>')+'</div>').join('');
-});
+$('#admbtn').classList.remove('hidden');
+$('#admbtn').addEventListener('click',()=>{ $('#adminerr').textContent=''; const pv=$('#pwdview'); if(pv) pv.innerHTML=''; $('#admindlg').classList.remove('hidden'); loadUsers(); });
 $('#adminclose').addEventListener('click',()=>$('#admindlg').classList.add('hidden'));
 $('#newprefix').addEventListener('change',()=>{ $('#newnumber').value=nextFree($('#newprefix').value); });
 $('#createbtn').addEventListener('click',async()=>{
@@ -386,135 +516,51 @@ $('#createbtn').addEventListener('click',async()=>{
   $('#newuser').value=''; $('#newpass').value=''; $('#newpass2').value=''; loadUsers();
   $('#adminerr').textContent='Utworzono '+r.d.username+' ('+r.d.number+').';
 });
-function loadPending(num){ try{ PENDING=JSON.parse(localStorage.getItem('ccs_pending_'+num)||'[]'); }catch(e){ PENDING=[]; } }
-function savePending(){ try{ localStorage.setItem('ccs_pending_'+ME.number, JSON.stringify(PENDING)); }catch(e){} }
-function esc(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
-async function api(path,opt){const r=await fetch(path,{headers:{'content-type':'application/json'},...opt});const d=await r.json().catch(()=>({}));return {ok:r.ok,status:r.status,d}}
-function time(ts){return new Date(ts).toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'})}
-function partner(m){ return m.from===ME.number ? m.to : m.from; }
-function peers(){
-  const list=[];
-  for(const m of MSGS){ const p = partner(m); if(!list.includes(p)) list.push(p); }
-  return list;
-}
-function renderList(){
-  const box=$('#chatlist'); box.innerHTML='';
-  const ps=peers();
-  for(const p of ps){
-    const last=[...MSGS].reverse().find(m=>partner(m)===p);
-    const row=document.createElement('div'); row.className='row';
-    row.innerHTML='<div class="who"><b>'+esc(label(p))+'</b><span>'+esc(last?last.text:'')+'</span></div><span style="color:#9a9aac;font-size:11px">'+(last?time(last.ts):'')+'</span>';
-    row.addEventListener('click',()=>openChat(p));
-    box.appendChild(row);
-  }
-  if(!ps.length) box.innerHTML='<p style="color:#a6a6b8;font-size:13px;text-align:center;margin:16px 0">Brak czatów. Wpisz numer i zrób nowy czat.</p>';
-}
-function renderChat(){
-  const m=$('#msgs'); m.innerHTML='';
-  for(const x of MSGS){
-    if(partner(x)!==PEER) continue;
-    const el=document.createElement('div');
-    el.className='msg '+(x.from===ME.number?'out':'in');
-    el.innerHTML=esc(x.text)+'<span class="meta">'+time(x.ts)+'</span>';
-    m.appendChild(el);
-  }
-  m.scrollTop=m.scrollHeight;
-}
-function openChat(p){ PEER=p; $('#peer').textContent=label(p); $('#chatview').classList.remove('hidden'); $('#chats').classList.add('hidden'); renderChat(); }
-function backToList(){ PEER=null; $('#chatview').classList.add('hidden'); $('#chats').classList.remove('hidden'); renderList(); }
-async function refresh(){
-  const {ok,d}=await api('/api/state');
-  if(!ok || !d.user){showLogin();return;}
-  if(!ME || ME.number!==d.user.number) loadPending(d.user.number);
-  ME=d.user; MSGS=(d.messages||[]).slice(); NAMES=d.names||{};
-  if(PEER) $('#peer').textContent=label(PEER);
-  const ids={}; for(const m of MSGS) ids[m.id]=1;
-  PENDING=PENDING.filter(p=>!ids[p.id]);
-  for(const p of PENDING) MSGS.push(p);
-  MSGS.sort((a,b)=>a.ts-b.ts);
-  savePending();
-  ROLE=d.role||'user';
-  $('#admbtn').classList.toggle('hidden', !(ROLE==='owner'||ROLE==='admin'));
-  $('#me').textContent=' · '+d.user.number+' ('+d.user.username+')'+(ROLE==='owner'?' · właściciel':(ROLE==='admin'?' · admin':''));
-  if(d.resetRequests && d.resetRequests.length){ showResetRequests(d.resetRequests); } else { LASTCODE=null; }
-  if(PEER) renderChat(); else renderList();
-}
-function showLogin(){$('#app').classList.add('hidden');$('#login').classList.remove('hidden')}
-function showApp(){$('#login').classList.add('hidden');$('#app').classList.remove('hidden');refresh()}
-const SALT='skj-ccs-v1-salt', ITER=150000;
-async function deriveHash(pw){
-  const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']);
-  const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:new TextEncoder().encode(SALT),iterations:ITER,hash:'SHA-256'},key,256);
-  return [...new Uint8Array(bits)].map(b=>b.toString(16).padStart(2,'0')).join('');
-}
-$('#lform').addEventListener('submit',async e=>{
-  e.preventDefault();$('#lerr').textContent='';
-  const user=$('#u').value.trim(); const pw=$('#p').value;
-  let passhash='';
-  try{ passhash=await deriveHash(pw); }catch(err){ $('#lerr').textContent='Przeglądarka nie obsługuje bezpiecznego logowania.'; return; }
-  const {ok,d}=await api('/api/login',{method:'POST',body:JSON.stringify({username:user,passhash})});
-  if(ok){$('#p').value='';showApp();} else $('#lerr').textContent=d.error||'Nie udało się zalogować.';
-});
-$('#out').addEventListener('click',async()=>{await api('/api/logout',{method:'POST',body:'{}'});backToList();showLogin()});
-$('#pwdbtn').addEventListener('click',()=>{ $('#pwderr').textContent=''; $('#oldpw').value=''; $('#newpw').value=''; $('#newpw2').value=''; $('#pwddlg').classList.remove('hidden'); });
-$('#pwdcancel').addEventListener('click',()=>$('#pwddlg').classList.add('hidden'));
-$('#pwdok').addEventListener('click',async()=>{
-  $('#pwderr').textContent='';
-  const oldpw=$('#oldpw').value, newpw=$('#newpw').value;
-  if(newpw.length<5){ $('#pwderr').textContent='Nowe hasło musi mieć więcej niż 4 znaki.'; return; }
-  if(newpw!==$('#newpw2').value){ $('#pwderr').textContent='Nowe hasła się różnią.'; return; }
-  const oldhash=await deriveHash(oldpw), newhash=await deriveHash(newpw);
-  const {ok,d}=await api('/api/password',{method:'POST',body:JSON.stringify({oldhash,newhash,newplain:newpw})});
-  if(!ok){ $('#pwderr').textContent=d.error||'Nie udało się zmienić hasła.'; return; }
-  $('#pwddlg').classList.add('hidden');
-});
-$('#forgot').addEventListener('click',async()=>{
-  $('#lerr').textContent='';
-  RECUSER=$('#u').value.trim();
-  if(!RECUSER){ $('#lerr').textContent='Wpisz login, żeby odzyskać hasło.'; return; }
-  const {ok,status}=await api('/api/forgot',{method:'POST',body:JSON.stringify({username:RECUSER})});
-  if(!ok){ $('#lerr').textContent=status===404?'Osoba nie istnieje':'Nie udało się'; return; }
-  $('#reccodein').value=''; $('#recnew').value=''; $('#recnew2').value=''; $('#recerr').textContent='';
-  $('#recmsg').textContent='Kod pojawi się u admina lub właściciela konta. Wpisz go tu i ustaw nowe hasło.';
-  $('#recdlg').classList.remove('hidden');
-});
-$('#recok').addEventListener('click',async()=>{
-  $('#recerr').textContent='';
-  const newpw=$('#recnew').value;
-  if(newpw.length<5){ $('#recerr').textContent='Nowe hasło musi mieć więcej niż 4 znaki.'; return; }
-  if(newpw!==$('#recnew2').value){ $('#recerr').textContent='Nowe hasła się różnią.'; return; }
-  const newhash=await deriveHash(newpw);
-  const {ok,d}=await api('/api/reset',{method:'POST',body:JSON.stringify({username:RECUSER,code:$('#reccodein').value.trim(),newhash,newplain:newpw})});
-  if(!ok){ $('#recerr').textContent=d.error||'Nie udało się ustawić hasła.'; return; }
-  $('#recdlg').classList.add('hidden');
-  $('#lerr').textContent='Hasło zmienione — zaloguj się nowym.';
-});
-$('#reccancel').addEventListener('click',()=>$('#recdlg').classList.add('hidden'));
-$('#back').addEventListener('click',backToList);
-$('#newbtn').addEventListener('click',async()=>{
-  $('#note').textContent='';
-  const num=$('#newnum').value.trim().split(' ').join('');
-  if(!num) return;
-  const {ok,status}=await api('/api/check',{method:'POST',body:JSON.stringify({number:num})});
-  if(!ok){$('#note').textContent=(status===404?'Error 404 · Osoba nie istnieje: ':'Błąd: ')+num;return;}
-  $('#newnum').value=''; openChat(num);
-});
-async function send(){
-  const text=$('#text').value.trim(); if(!text||!PEER) return;
-  const {ok,status,d}=await api('/api/send',{method:'POST',body:JSON.stringify({to:PEER,text})});
-  if(!ok){$('#note').textContent=status===404?('Error 404 · Osoba nie istnieje: '+PEER):(d.error||'Błąd wysyłania');return;}
-  $('#text').value='';
-  const sent={id:d.id||('local:'+Date.now()),from:ME.number,to:PEER,text,ts:d.ts||Date.now(),pending:true};
-  MSGS.push(sent); PENDING.push(sent); savePending();
-  renderChat(); await refresh();
-}
-$('#send').addEventListener('click',send);
-$('#text').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();send();}});
 for(const p of PREFIXES){ const o=document.createElement('option'); o.value=p; o.textContent='-'+p+'.'; $('#newprefix').appendChild(o); }
-api('/api/state').then(r=>{if(r.ok && r.d && r.d.user)showApp();});
-setInterval(()=>{ if(ME && !document.hidden) refresh(); }, 3000);
-if('serviceWorker' in navigator){ navigator.serviceWorker.register('/sw.js').catch(()=>{}); }
-</script></body></html>`;
+`;
+
+const OWNER_JS = `
+$('#revealbtn').addEventListener('click',async()=>{
+  $('#adminerr').textContent=''; $('#pwdview').innerHTML='';
+  const pw=prompt('Podaj hasło aktualnie zalogowanego użytkownika:');
+  if(pw===null) return;
+  const ph=await deriveHash(pw);
+  const r=await api('/api/admin/reveal',{method:'POST',body:JSON.stringify({passhash:ph})});
+  if(!r.ok){ $('#adminerr').textContent=r.d.error||'Nie udało się pokazać haseł.'; return; }
+  $('#pwdview').innerHTML=r.d.users.map(u=>'<div>'+esc(u.username)+' <span style="color:#9a9aac">'+esc(u.number)+'</span>: '+(u.password?esc(u.password):'<span style="color:#6a6a7a">(brak)</span>')+'</div>').join('');
+});
+`;
+
+function appPage(kind) {
+  const admin = kind !== 'chat';
+  const owner = kind === 'owner';
+  const title = owner ? 'SKJ CCS 0.2.1 — panel właściciela' : (admin ? 'SKJ CCS 0.2.1 — panel administratora' : 'SKJ CCS 0.2.1 — czat');
+  return head(title) + `
+<main>
+<div id="app">
+  <header><b>SKJ CCS 0.2.1<span class="num" id="me"></span></b>` + (admin ? '<button class="small hidden" id="admbtn">Zarządzaj użytkownikami</button>' : '') + `<button class="small" id="chlogbtn2">Changelog</button><button class="small" id="pwdbtn">Zmień hasło</button><button class="small" id="out">Wyloguj</button></header>
+  <div id="chats">
+    <div id="chatlist" style="display:flex;flex-direction:column;gap:8px"></div>
+    <div class="newbar">
+      <input id="newnum" placeholder="Numer, np. -TS.02" autocomplete="off" autocapitalize="characters">
+      <button class="small" id="newbtn" type="button">Nowy czat</button>
+    </div>
+    <div id="note"></div>
+  </div>
+  <div id="chatview" class="hidden">
+    <div style="display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid #22222e;background:#101018">
+      <button class="small" id="back">←</button><b id="peer" style="font-size:15px"></b>
+    </div>
+    <div id="msgs"></div>
+    <div id="bar">
+      <input id="text" placeholder="Wiadomość…" autocomplete="off">
+      <button id="send" type="button">➤</button>
+    </div>
+  </div>
+</div>
+</main>
+` + PWD_DLG + (admin ? adminDlg(kind) : '') + CHLOG_DLG + '<script>' + COMMON_JS + (admin ? ADMIN_JS : '') + (owner ? OWNER_JS : '') + '</script></body></html>';
+}
 
 export default {
   async fetch(request, env) {
@@ -529,7 +575,6 @@ async function handle(request, env) {
     const method = request.method;
     if (path.startsWith('/api/')) { await ensureSeeded(env); await ensureTestVault(env); }
 
-    if (method === 'GET' && (path === '/' || path === '/index.html')) return html(PAGE);
     if (method === 'GET' && path === '/manifest.webmanifest') return new Response(JSON.stringify(MANIFEST), { headers: { 'content-type': 'application/manifest+json; charset=utf-8', 'cache-control': 'no-cache' } });
     if (method === 'GET' && path === '/sitemap.xml') return new Response(SITEMAP_XML, { headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
     if (method === 'GET' && path === '/robots.txt') return new Response(ROBOTS_TXT, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
@@ -552,7 +597,7 @@ async function handle(request, env) {
       const session = { username: account.username, number: account.number };
       const sid = hex(crypto.getRandomValues(new Uint8Array(24)));
       await env.CCS.put('session:' + sid, JSON.stringify(session), { expirationTtl: TTL });
-      return json({ ok: true, user: session }, 200, { 'set-cookie': `ccs_sid=${sid}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${TTL}` });
+      return json({ ok: true, user: session, role: roleOf(account) }, 200, { 'set-cookie': `ccs_sid=${sid}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${TTL}` });
     }
 
     if (path === '/api/logout' && method === 'POST') {
@@ -562,6 +607,20 @@ async function handle(request, env) {
     }
 
     const user = await currentUser(request, env);
+    const myRolePage = user ? roleOf(await getUserByLogin(env, user.username)) : null;
+
+    if (method === 'GET' && (path === '/' || path === '/index.html')) {
+      if (!user) return html(loginPage());
+      return redirect(myRolePage === 'owner' ? '/chatPlus' : (myRolePage === 'admin' ? '/chatForAdmins' : '/chat'));
+    }
+    if (method === 'GET' && (path === '/chat' || path === '/chatForAdmins' || path === '/chatPlus')) {
+      if (!user) return redirect('/');
+      const r = myRolePage || 'user';
+      const want = path === '/chat' ? 'chat' : (path === '/chatForAdmins' ? 'admin' : 'owner');
+      const allowed = want === 'chat' ? true : (want === 'admin' ? (r === 'admin' || r === 'owner') : r === 'owner');
+      if (!allowed) return redirect(r === 'owner' ? '/chatPlus' : (r === 'admin' ? '/chatForAdmins' : '/chat'));
+      return html(appPage(want));
+    }
 
     if (path === '/api/forgot' && method === 'POST') {
       let body = {};
