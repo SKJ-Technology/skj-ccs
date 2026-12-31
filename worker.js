@@ -358,7 +358,7 @@ async function handle(request, env) {
       if (!/^[0-9a-f]{64}$/.test(newhash)) return json({ error: 'Błędne dane.' }, 400);
       const saved = await env.CCS.get('recover:' + account.username.toLowerCase());
       if (!saved || saved.toUpperCase() !== code) return json({ error: 'Kod odzyskania jest nieprawidłowy.' }, 401);
-      await env.CCS.put('pass:' + account.username.toLowerCase(), newhash);
+      await env.CCS.put('pass:' + account.username.toLowerCase(), await sha256Hex(newhash));
       const fresh = hex(crypto.getRandomValues(new Uint8Array(3))).toUpperCase();
       await env.CCS.put('recover:' + account.username.toLowerCase(), fresh);
       return json({ ok: true, recoveryCode: fresh });
@@ -376,7 +376,7 @@ async function handle(request, env) {
       const oldDigest = await sha256Hex(oldhash);
       const stored = await hashFor(env, account);
       if (!safeEqual(oldDigest, stored)) return json({ error: 'Stare hasło jest nieprawidłowe.' }, 401);
-      await env.CCS.put('pass:' + account.username.toLowerCase(), newhash);
+      await env.CCS.put('pass:' + account.username.toLowerCase(), await sha256Hex(newhash));
       return json({ ok: true });
     }
 
