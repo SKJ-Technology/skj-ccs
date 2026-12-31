@@ -69,16 +69,24 @@ header{display:flex;align-items:center;gap:10px;padding:12px 14px;background:#10
 header b{flex:1;font-size:15px}
 .num{color:#8a8a99;font-size:12px;font-weight:400;display:block}
 .small{padding:8px 12px;border-radius:9px;border:1px solid #33333f;background:#191922;color:#bbb;font-size:13px}
+#chats{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
+.row{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:12px;background:#14141c;border:1px solid #22222e}
+.row:active{background:#1b1b26}
+.row .who{flex:1;min-width:0}
+.row .who b{display:block;font-size:15px}
+.row .who span{display:block;color:#8a8a99;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.newbar{display:flex;gap:8px;padding:10px 12px;border-top:1px solid #22222e;background:#101018}
+.newbar input{flex:1}
+#chatview{display:flex;flex-direction:column;flex:1;min-height:0}
 #msgs{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:14px}
 .msg{max-width:85%;padding:9px 13px;border-radius:16px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.45}
 .msg.out{align-self:flex-end;background:linear-gradient(135deg,#3b82f6,#8b5cf6);color:#fff;border-bottom-right-radius:4px}
 .msg.in{align-self:flex-start;background:#1c1c26;border-bottom-left-radius:4px}
 .msg .meta{display:block;font-size:10px;opacity:.55;margin-top:4px}
 #bar{display:flex;gap:8px;padding:10px 12px max(10px,env(safe-area-inset-bottom));border-top:1px solid #22222e;background:#101018}
-#to{width:96px;flex:0 0 auto}
 #text{flex:1}
 #send{width:52px;flex:0 0 auto;border:0;border-radius:12px;background:linear-gradient(135deg,#6ea8fe,#c084fc);color:#111;font-weight:800}
-#note{font-size:12px;color:#8a8a99;padding:0 14px 8px;text-align:center}
+#note{font-size:12px;color:#ff8a8a;padding:0 14px 8px;text-align:center;min-height:16px}
 #made{position:fixed;right:10px;bottom:6px;font-size:11px;color:#6a6a7a;letter-spacing:.2px}
 </style></head><body>
 <div id="login">
@@ -93,33 +101,68 @@ header b{flex:1;font-size:15px}
 </div>
 <div id="app" class="hidden">
   <header><b>SKJ CCS 0.1<span class="num" id="me"></span></b><button class="small" id="out">Wyloguj</button></header>
-  <div id="msgs"></div>
-  <div id="note"></div>
-  <div id="bar">
-    <input id="to" value="-TS.01" aria-label="Do numeru">
-    <input id="text" placeholder="Wiadomość…" autocomplete="off">
-    <button id="send" type="button">➤</button>
+  <div id="chats">
+    <div id="chatlist" style="display:flex;flex-direction:column;gap:8px"></div>
+    <div class="newbar">
+      <input id="newnum" placeholder="Numer, np. -TS.02" autocomplete="off" autocapitalize="characters">
+      <button class="small" id="newbtn" type="button">Nowy czat</button>
+    </div>
+    <div id="note"></div>
+  </div>
+  <div id="chatview" class="hidden">
+    <div style="display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid #22222e;background:#101018">
+      <button class="small" id="back">←</button><b id="peer" style="font-size:15px"></b>
+    </div>
+    <div id="msgs"></div>
+    <div id="bar">
+      <input id="text" placeholder="Wiadomość…" autocomplete="off">
+      <button id="send" type="button">➤</button>
+    </div>
   </div>
 </div>
 <div id="made">Made with Pally</div>
 <script>
 const $=s=>document.querySelector(s);
-let ME=null;
+let ME=null, PEER=null, MSGS=[];
 function esc(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 async function api(path,opt){const r=await fetch(path,{headers:{'content-type':'application/json'},...opt});const d=await r.json().catch(()=>({}));return {ok:r.ok,status:r.status,d}}
-async function refresh(){
-  const {ok,d}=await api('/api/state');
-  if(!ok){showLogin();return;}
-  ME=d.user; $('#me').textContent=' · '+d.user.number+' ('+d.user.username+')';
+function time(ts){return new Date(ts).toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'})}
+function peers(){
+  const list=[];
+  for(const m of MSGS){ const p = m.from===ME.number ? m.to : m.from; if(!list.includes(p)) list.push(p); }
+  return list;
+}
+function renderList(){
+  const box=$('#chatlist'); box.innerHTML='';
+  const ps=peers();
+  for(const p of ps){
+    const last=[...MSGS].reverse().find(m=>m.from===p||m.to===p);
+    const row=document.createElement('div'); row.className='row';
+    row.innerHTML='<div class="who"><b>'+esc(p)+'</b><span>'+esc(last?last.text:'')+'</span></div><span style="color:#6a6a7a;font-size:11px">'+(last?time(last.ts):'')+'</span>';
+    row.addEventListener('click',()=>openChat(p));
+    box.appendChild(row);
+  }
+  if(!ps.length) box.innerHTML='<p style="color:#8a8a99;font-size:13px;text-align:center;margin:16px 0">Brak czatów. Wpisz numer i zrób nowy czat.</p>';
+}
+function renderChat(){
   const m=$('#msgs'); m.innerHTML='';
-  for(const x of d.messages){
+  for(const x of MSGS){
+    if(x.from!==PEER && x.to!==PEER) continue;
     const el=document.createElement('div');
     el.className='msg '+(x.from===ME.number?'out':'in');
-    el.innerHTML=esc(x.text)+'<span class="meta">'+x.from+' → '+x.to+' · '+new Date(x.ts).toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'})+'</span>';
+    el.innerHTML=esc(x.text)+'<span class="meta">'+time(x.ts)+'</span>';
     m.appendChild(el);
   }
   m.scrollTop=m.scrollHeight;
-  $('#note').textContent=d.numbers.length?('Numery w CCS: '+d.numbers.join(', ')):'';
+}
+function openChat(p){ PEER=p; $('#peer').textContent=p; $('#chatview').classList.remove('hidden'); $('#chats').classList.add('hidden'); renderChat(); }
+function backToList(){ PEER=null; $('#chatview').classList.add('hidden'); $('#chats').classList.remove('hidden'); renderList(); }
+async function refresh(){
+  const {ok,d}=await api('/api/state');
+  if(!ok){showLogin();return;}
+  ME=d.user; MSGS=d.messages||[];
+  $('#me').textContent=' · '+d.user.number+' ('+d.user.username+')';
+  if(PEER) renderChat(); else renderList();
 }
 function showLogin(){$('#app').classList.add('hidden');$('#login').classList.remove('hidden')}
 function showApp(){$('#login').classList.add('hidden');$('#app').classList.remove('hidden');refresh()}
@@ -137,17 +180,26 @@ $('#lform').addEventListener('submit',async e=>{
   const {ok,d}=await api('/api/login',{method:'POST',body:JSON.stringify({username:user,passhash})});
   if(ok){$('#p').value='';showApp();} else $('#lerr').textContent=d.error||'Nie udało się zalogować.';
 });
-$('#out').addEventListener('click',async()=>{await api('/api/logout',{method:'POST',body:'{}'});showLogin()});
+$('#out').addEventListener('click',async()=>{await api('/api/logout',{method:'POST',body:'{}'});backToList();showLogin()});
+$('#back').addEventListener('click',backToList);
+$('#newbtn').addEventListener('click',async()=>{
+  $('#note').textContent='';
+  const num=$('#newnum').value.trim().split(' ').join('');
+  if(!num) return;
+  const {ok,status}=await api('/api/check',{method:'POST',body:JSON.stringify({number:num})});
+  if(!ok){$('#note').textContent=(status===404?'Error 404 · Osoba nie istnieje: ':'Błąd: ')+num;return;}
+  $('#newnum').value=''; openChat(num);
+});
 async function send(){
-  const text=$('#text').value.trim(); if(!text) return;
-  const to=$('#to').value.trim().replace(/\s+/g,'');
-  const {ok,status,d}=await api('/api/send',{method:'POST',body:JSON.stringify({to,text})});
-  if(!ok){$('#note').textContent=status===404?('Error 404 · Osoba nie istnieje: '+to):(d.error||'Błąd wysyłania');return;}
-  $('#text').value=''; refresh();
+  const text=$('#text').value.trim(); if(!text||!PEER) return;
+  const {ok,status,d}=await api('/api/send',{method:'POST',body:JSON.stringify({to:PEER,text})});
+  if(!ok){$('#note').textContent=status===404?('Error 404 · Osoba nie istnieje: '+PEER):(d.error||'Błąd wysyłania');return;}
+  $('#text').value=''; await refresh();
 }
 $('#send').addEventListener('click',send);
 $('#text').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();send();}});
 api('/api/state').then(r=>{if(r.ok)showApp();});
+setInterval(()=>{ if(ME && !document.hidden) refresh(); }, 3000);
 </script></body></html>`;
 
 export default {
@@ -188,6 +240,16 @@ async function handle(request, env) {
     }
 
     const user = await currentUser(request, env);
+
+    if (path === '/api/check' && method === 'POST') {
+      if (!user) return json({ error: 'Nie zalogowano.' }, 401);
+      let body = {};
+      try { body = await request.json(); } catch {}
+      const number = String(body.number || '').trim();
+      if (!number || !(number in KNOWN)) return json({ error: 'Osoba nie istnieje', code: 404, number }, 404);
+      return json({ ok: true, number });
+    }
+
     if (path === '/api/state' && method === 'GET') {
       if (!user) return json({ error: 'Nie zalogowano.' }, 401);
       const list = await env.CCS.list({ prefix: 'msg:' });
@@ -198,7 +260,7 @@ async function handle(request, env) {
       }
       const mine = messages.filter((m) => m.from === user.number || m.to === user.number);
       mine.sort((a, b) => a.ts - b.ts);
-      return json({ user, messages: mine.slice(-200), numbers: Object.keys(KNOWN) });
+      return json({ user, messages: mine.slice(-500) });
     }
 
     if (path === '/api/send' && method === 'POST') {
