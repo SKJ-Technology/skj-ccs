@@ -136,7 +136,6 @@ header b{flex:1;font-size:15px}
 #text{flex:1}
 #send{width:52px;flex:0 0 auto;border:0;border-radius:12px;background:linear-gradient(135deg,#6ea8fe,#c084fc);color:#111;font-weight:800}
 #note{font-size:12px;color:#ff8a8a;padding:0 14px 8px;text-align:center;min-height:16px}
-#made{position:fixed;right:10px;bottom:6px;font-size:11px;color:#6a6a7a;letter-spacing:.2px}
 </style></head><body>
 <div id="login">
   <div class="logo">SKJ CCS</div>
@@ -201,7 +200,6 @@ header b{flex:1;font-size:15px}
     <button class="small" id="codeclose" type="button">Zamknij</button>
   </div>
 </div>
-<div id="made">Made with Pally</div>
 <script>
 const $=s=>document.querySelector(s);
 let ME=null, PEER=null, MSGS=[], PENDING=[], RECUSER=null, LASTCODE=null;
