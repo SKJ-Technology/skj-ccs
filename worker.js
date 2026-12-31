@@ -118,8 +118,8 @@ input:focus{border-color:#6ea8fe}
 .btn{padding:13px;border:0;border-radius:12px;background:linear-gradient(135deg,#6ea8fe,#c084fc);color:#111;font-weight:700}
 .err{color:#ff8a8a;font-size:13px;min-height:18px;text-align:center}
 #app{display:flex;flex-direction:column;height:100%}
-header{display:flex;align-items:center;gap:10px;padding:12px 14px;background:#101018;border-bottom:1px solid #22222e}
-header b{flex:1;font-size:15px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:12px 14px;background:#101018;border-bottom:1px solid #22222e}
+header b{flex:1 1 100%;font-size:15px}
 .num{color:#8a8a99;font-size:12px;font-weight:400;display:block}
 .small{padding:8px 12px;border-radius:9px;border:1px solid #33333f;background:#191922;color:#bbb;font-size:13px}
 #chats{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
@@ -225,7 +225,7 @@ header b{flex:1;font-size:15px}
 <div id="chlogdlg" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:16px">
   <div style="width:min(100%,400px);max-height:85vh;overflow:auto;background:#14141c;border:1px solid #2a2a36;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:8px">
     <b style="font-size:16px">Changelog</b>
-    <div style="font-size:14px;color:#bbb;line-height:1.5">0.2 — pierwsza aktualizacja<br>• konta i książka adresowa w bazie (nie w kodzie)<br>• panel „Zarządzaj użytkownikami” dla Test1 i adminów: tworzenie kont z numerem -PL.000000001, usuwanie, role Admin i Właściciel<br>• odzyskiwanie hasła kodem widocznym tylko na koncie Test1<br>• PWA — można zainstalować jako aplikację<br>• wysłane wiadomości czekające na serwer nie znikają po odświeżeniu<br>• tworzenie konta z własnym hasłem (wpisywanym dwa razy)<br>• prośby o reset hasła widzą wszyscy admini i właściciele<br>• nazwa czatu: numer • nazwa użytkownika<br>• wersja 0.1: logowanie, czaty, zmiana hasła</div>
+    <div style="font-size:14px;color:#bbb;line-height:1.5">0.2 — pierwsza aktualizacja<br>• konta i książka adresowa w bazie (nie w kodzie)<br>• panel „Zarządzaj użytkownikami” dla Test1 i adminów: tworzenie kont z numerem -PL.000000001, usuwanie, role Admin i Właściciel<br>• odzyskiwanie hasła kodem widocznym tylko na koncie Test1<br>• PWA — można zainstalować jako aplikację<br>• wysłane wiadomości czekające na serwer nie znikają po odświeżeniu<br>• tworzenie konta z własnym hasłem (wpisywanym dwa razy)<br>• prośby o reset hasła widzą wszyscy admini i właściciele<br>• nazwa czatu: numer • nazwa użytkownika<br>• admin/właściciel może zmienić hasło innemu kontu (przycisk „Hasło” w panelu)<br>• nazwa konta nie może zawierać spacji<br>• poprawka wyglądu nagłówka na telefonie (przyciski nie nachodzą na pasek)<br>• wersja 0.1: logowanie, czaty, zmiana hasła</div>
     <button class="small" id="chlogclose" type="button">Zamknij</button>
   </div>
 </div>
@@ -267,6 +267,21 @@ function renderUsers(){
     own.innerHTML='<input type="checkbox" '+(u.role==='owner'?'checked':'')+'> Właściciel';
     own.querySelector('input').addEventListener('change',()=>setRole(u, own.querySelector('input').checked?'owner':'user'));
     row.appendChild(own);
+    if(!(ROLE==='admin' && u.role==='owner') && u.username.toLowerCase()!==(ME?ME.username.toLowerCase():'')){
+      const ch=document.createElement('button'); ch.className='small'; ch.textContent='Hasło';
+      ch.addEventListener('click',async()=>{
+        const p1=prompt('Nowe hasło dla '+u.username+' (min. 5 znaków):');
+        if(p1===null) return;
+        if(p1.length<5){ $('#adminerr').textContent='Hasło musi mieć więcej niż 4 znaki.'; return; }
+        const p2=prompt('Powtórz nowe hasło:');
+        if(p2===null) return;
+        if(p1!==p2){ $('#adminerr').textContent='Hasła się różnią.'; return; }
+        const ph=await sha256x(await deriveHash(p1));
+        const r=await api('/api/admin/setpass',{method:'POST',body:JSON.stringify({username:u.username,hash:ph})});
+        $('#adminerr').textContent=r.ok?('Hasło dla '+u.username+' zmienione.'):(r.d.error||'Nie udało się zmienić hasła.');
+      });
+      row.appendChild(ch);
+    }
     if(u.role==='user'){
       const del=document.createElement('button'); del.className='small'; del.textContent='Usuń';
       del.addEventListener('click',async()=>{ if(!confirm('Usunąć konto '+u.username+'?')) return; const r=await api('/api/admin/delete',{method:'POST',body:JSON.stringify({username:u.username})}); if(r.ok) loadUsers(); else $('#adminerr').textContent=r.d.error||'Nie udało się usunąć.'; });
@@ -293,6 +308,7 @@ $('#createbtn').addEventListener('click',async()=>{
   $('#adminerr').textContent='';
   const uname=$('#newuser').value.trim();
   const num='-'+$('#newprefix').value+'.'+$('#newnumber').value.trim();
+  if(/\\s/.test(uname)){ $('#adminerr').textContent='Nazwa nie może zawierać spacji.'; return; }
   if(uname.length<2){ $('#adminerr').textContent='Nazwa musi mieć min. 2 znaki.'; return; }
   if(!/^\\d{9}$/.test($('#newnumber').value.trim())){ $('#adminerr').textContent='Numer to 9 cyfr.'; return; }
   const pw=$('#newpass').value;
@@ -545,7 +561,8 @@ async function handle(request, env) {
       const username = String(body.username || '').trim();
       const number = String(body.number || '').trim();
       const hash = String(body.hash || '').trim().toLowerCase();
-      if (!/^[A-Za-z0-9_]{2,20}$/.test(username)) return json({ error: 'Nazwa: 2-20 znaków, litery/cyfry/_ .' }, 400);
+      if (/\s/.test(username)) return json({ error: 'Nazwa nie może zawierać spacji.' }, 400);
+      if (!/^[A-Za-z0-9_]{2,20}$/.test(username)) return json({ error: 'Nazwa: 2-20 znaków, litery/cyfry/_ (bez spacji).' }, 400);
       if (!/^-[A-Z]{2,4}\.\d{9}$/.test(number)) return json({ error: 'Zły numer (np. -PL.000000001).' }, 400);
       if (!/^[0-9a-f]{64}$/.test(hash)) return json({ error: 'Błędne dane.' }, 400);
       if (await getUserByLogin(env, username)) return json({ error: 'Taki login już istnieje.' }, 409);
@@ -585,6 +602,21 @@ async function handle(request, env) {
       if (myRole === 'admin' && (roleOf(target) === 'owner' || role === 'owner')) return json({ error: 'Admin nie może zmieniać roli właścicielom.' }, 403);
       const rec = { username: target.username, number: target.number, hash: target.hash, role };
       await env.CCS.put('user:' + target.username.toLowerCase(), JSON.stringify(rec));
+      return json({ ok: true });
+    }
+
+    if (path === '/api/admin/setpass' && method === 'POST') {
+      if (!user || !(myRole === 'owner' || myRole === 'admin')) return json({ error: 'Brak dostępu.' }, 403);
+      let body = {};
+      try { body = await request.json(); } catch {}
+      const username = String(body.username || '').trim();
+      const hash = String(body.hash || '').trim().toLowerCase();
+      const target = await getUserByLogin(env, username);
+      if (!target) return json({ error: 'Nie ma takiego konta.' }, 404);
+      if (!/^[0-9a-f]{64}$/.test(hash)) return json({ error: 'Błędne dane.' }, 400);
+      if (myRole === 'admin' && roleOf(target) === 'owner') return json({ error: 'Admin nie może zmieniać hasła właścicielowi.' }, 403);
+      await env.CCS.put('pass:' + target.username.toLowerCase(), hash);
+      await env.CCS.delete('resetreq:' + target.username.toLowerCase());
       return json({ ok: true });
     }
 
