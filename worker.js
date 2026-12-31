@@ -23,6 +23,8 @@ const MANIFEST = {
     { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
   ],
 };
+const SITEMAP_XML = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url>\n    <loc>https://ccs.skj-tech.online/</loc>\n    <lastmod>2026-12-31</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>1.0</priority>\n  </url>\n</urlset>\n';
+const ROBOTS_TXT = 'User-agent: *\nAllow: /\n\nSitemap: https://ccs.skj-tech.online/sitemap.xml\n';
 const SW_JS = "const CACHE = 'skj-ccs-v1';\nself.addEventListener('install', (e) => { self.skipWaiting(); });\nself.addEventListener('activate', (e) => { e.waitUntil(self.clients.claim()); });\nself.addEventListener('fetch', (e) => {\n  if (e.request.method !== 'GET') return;\n  e.respondWith(\n    fetch(e.request).then((r) => {\n      const copy = r.clone();\n      caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});\n      return r;\n    }).catch(() => caches.match(e.request))\n  );\n});\n";
 
 function json(data, status = 200, headers = {}) {
@@ -139,8 +141,15 @@ function html(body) {
 
 const PAGE = `<!DOCTYPE html>
 <html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>SKJ CCS 0.2</title>
+<title>SKJ CCS 0.2 — Cheap Communication Service</title>
 <meta name="theme-color" content="#0b0b0f">
+<meta name="description" content="SKJ CCS — prosty komunikator po numerze: czaty, konta i książka adresowa. Numer zamiast telefonu, np. -PL.000000001.">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://ccs.skj-tech.online/">
+<meta property="og:title" content="SKJ CCS 0.2 — Cheap Communication Service">
+<meta property="og:description" content="Prosty komunikator po numerze: czaty, konta i książka adresowa.">
+<meta property="og:url" content="https://ccs.skj-tech.online/">
+<meta property="og:type" content="website">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/icon-192.png">
@@ -520,6 +529,8 @@ async function handle(request, env) {
 
     if (method === 'GET' && (path === '/' || path === '/index.html')) return html(PAGE);
     if (method === 'GET' && path === '/manifest.webmanifest') return new Response(JSON.stringify(MANIFEST), { headers: { 'content-type': 'application/manifest+json; charset=utf-8', 'cache-control': 'no-cache' } });
+    if (method === 'GET' && path === '/sitemap.xml') return new Response(SITEMAP_XML, { headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
+    if (method === 'GET' && path === '/robots.txt') return new Response(ROBOTS_TXT, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
     if (method === 'GET' && path === '/sw.js') return new Response(SW_JS, { headers: { 'content-type': 'application/javascript; charset=utf-8', 'cache-control': 'no-cache' } });
     if (method === 'GET' && path === '/icon-192.png') return png(ICON192);
     if (method === 'GET' && path === '/icon-512.png') return png(ICON512);
