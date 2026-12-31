@@ -139,6 +139,7 @@ header b{flex:1;font-size:15px}
       <button class="small" id="newbtn" type="button">Nowy czat</button>
     </div>
     <div id="note"></div>
+    <div id="recview" style="color:#6a6a7a;font-size:12px;text-align:center;padding:6px 12px"></div>
   </div>
   <div id="chatview" class="hidden">
     <div style="display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid #22222e;background:#101018">
@@ -165,8 +166,8 @@ header b{flex:1;font-size:15px}
 <div id="recdlg" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:20px">
   <div style="width:min(100%,360px);background:#14141c;border:1px solid #2a2a36;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:10px;text-align:center">
     <b style="font-size:16px">Odzyskiwanie dostępu</b>
-    <div id="recmsg" style="font-size:14px;color:#bbb"></div>
-    <div id="reccode" style="font-size:30px;font-weight:800;letter-spacing:4px;color:#c084fc"></div>
+    <div id="recmsg" style="font-size:14px;color:#bbb">Wpisz swój kod odzyskania i nowe hasło.</div>
+    <input id="reccodein" autocomplete="off" autocapitalize="characters" placeholder="Kod odzyskania">
     <input id="recnew" type="password" autocomplete="new-password" placeholder="Nowe hasło (min. 5 znaków)">
     <input id="recnew2" type="password" autocomplete="new-password" placeholder="Powtórz nowe hasło">
     <button class="btn" id="recok" type="button">Ustaw nowe hasło</button>
@@ -225,6 +226,7 @@ async function refresh(){
   MSGS.sort((a,b)=>a.ts-b.ts);
   savePending();
   $('#me').textContent=' · '+d.user.number+' ('+d.user.username+')';
+  if(d.recoveryCode) $('#recview').textContent='Twój kod odzyskania: '+d.recoveryCode+' (nie pokazuj nikomu)';
   if(PEER) renderChat(); else renderList();
 }
 function showLogin(){$('#app').classList.add('hidden');$('#login').classList.remove('hidden')}
@@ -256,15 +258,12 @@ $('#pwdok').addEventListener('click',async()=>{
   if(!ok){ $('#pwderr').textContent=d.error||'Nie udało się zmienić hasła.'; return; }
   $('#pwddlg').classList.add('hidden');
 });
-$('#forgot').addEventListener('click',async()=>{
+$('#forgot').addEventListener('click',()=>{
   $('#lerr').textContent='';
-  const user=$('#u').value.trim();
-  if(!user){ $('#lerr').textContent='Wpisz login, żeby odzyskać hasło.'; return; }
-  const {ok,status,d}=await api('/api/recover',{method:'POST',body:JSON.stringify({username:user})});
-  if(!ok){ $('#lerr').textContent=status===404?'Osoba nie istnieje':'Nie udało się odzyskać hasła.'; return; }
-  $('#recmsg').textContent='Kod dla konta '+d.username+':';
-  $('#reccode').textContent=d.code;
-  RECUSER=d.username; $('#recnew').value=''; $('#recnew2').value=''; $('#recerr').textContent='';
+  RECUSER=$('#u').value.trim();
+  if(!RECUSER){ $('#lerr').textContent='Wpisz login, żeby odzyskać hasło.'; return; }
+  $('#reccodein').value=''; $('#recnew').value=''; $('#recnew2').value=''; $('#recerr').textContent='';
+  $('#recmsg').textContent='Konto '+RECUSER+' — wpisz kod odzyskania i nowe hasło.';
   $('#recdlg').classList.remove('hidden');
 });
 $('#recok').addEventListener('click',async()=>{
@@ -273,7 +272,7 @@ $('#recok').addEventListener('click',async()=>{
   if(newpw.length<5){ $('#recerr').textContent='Nowe hasło musi mieć więcej niż 4 znaki.'; return; }
   if(newpw!==$('#recnew2').value){ $('#recerr').textContent='Nowe hasła się różnią.'; return; }
   const newhash=await deriveHash(newpw);
-  const {ok,d}=await api('/api/reset',{method:'POST',body:JSON.stringify({username:RECUSER,code:$('#reccode').textContent,newhash})});
+  const {ok,d}=await api('/api/reset',{method:'POST',body:JSON.stringify({username:RECUSER,code:$('#reccodein').value.trim(),newhash})});
   if(!ok){ $('#recerr').textContent=d.error||'Nie udało się ustawić hasła.'; return; }
   $('#recdlg').classList.add('hidden');
   $('#lerr').textContent='Hasło zmienione — zaloguj się nowym.';
@@ -348,17 +347,6 @@ async function handle(request, env) {
 
     const user = await currentUser(request, env);
 
-    if (path === '/api/recover' && method === 'POST') {
-      let body = {};
-      try { body = await request.json(); } catch {}
-      const username = String(body.username || '').trim();
-      const account = USERS.find((u) => u.username.toLowerCase() === username.toLowerCase());
-      if (!account) return json({ error: 'Osoba nie istnieje', code: 404 }, 404);
-      const code = hex(crypto.getRandomValues(new Uint8Array(3))).toUpperCase();
-      await env.CCS.put('recover:' + account.username.toLowerCase(), code, { expirationTtl: 3600 });
-      return json({ ok: true, username: account.username, code });
-    }
-
     if (path === '/api/reset' && method === 'POST') {
       let body = {};
       try { body = await request.json(); } catch {}
@@ -369,10 +357,11 @@ async function handle(request, env) {
       if (!account) return json({ error: 'Osoba nie istnieje', code: 404 }, 404);
       if (!/^[0-9a-f]{64}$/.test(newhash)) return json({ error: 'Błędne dane.' }, 400);
       const saved = await env.CCS.get('recover:' + account.username.toLowerCase());
-      if (!saved || saved.toUpperCase() !== code) return json({ error: 'Kod jest nieprawidłowy lub wygasł.' }, 401);
+      if (!saved || saved.toUpperCase() !== code) return json({ error: 'Kod odzyskania jest nieprawidłowy.' }, 401);
       await env.CCS.put('pass:' + account.username.toLowerCase(), newhash);
-      await env.CCS.delete('recover:' + account.username.toLowerCase());
-      return json({ ok: true });
+      const fresh = hex(crypto.getRandomValues(new Uint8Array(3))).toUpperCase();
+      await env.CCS.put('recover:' + account.username.toLowerCase(), fresh);
+      return json({ ok: true, recoveryCode: fresh });
     }
 
     if (path === '/api/password' && method === 'POST') {
@@ -410,7 +399,10 @@ async function handle(request, env) {
       }
       const mine = messages.filter((m) => m.from === user.number || m.to === user.number);
       mine.sort((a, b) => a.ts - b.ts);
-      return json({ user, messages: mine.slice(-500) });
+      const key = 'recover:' + user.username.toLowerCase();
+      let rec = await env.CCS.get(key);
+      if (!rec) { rec = hex(crypto.getRandomValues(new Uint8Array(3))).toUpperCase(); await env.CCS.put(key, rec); }
+      return json({ user, messages: mine.slice(-500), recoveryCode: rec });
     }
 
     if (path === '/api/send' && method === 'POST') {
