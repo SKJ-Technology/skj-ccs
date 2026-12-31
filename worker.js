@@ -211,6 +211,8 @@ header b{flex:1;font-size:15px}
     <div id="userlist" style="display:flex;flex-direction:column;gap:8px"></div>
     <b style="font-size:14px;margin-top:6px">Utwórz konto</b>
     <input id="newuser" placeholder="Nazwa użytkownika" autocomplete="off">
+    <input id="newpass" type="password" autocomplete="new-password" placeholder="Hasło (min. 5 znaków)">
+    <input id="newpass2" type="password" autocomplete="new-password" placeholder="Powtórz hasło">
     <div style="display:flex;gap:6px">
       <select id="newprefix" style="width:110px;padding:13px 8px;border-radius:12px;border:1px solid #2a2a36;background:#14141c;color:#eee;font-size:15px"></select>
       <input id="newnumber" placeholder="000000001" value="000000001" inputmode="numeric" style="flex:1">
@@ -223,7 +225,7 @@ header b{flex:1;font-size:15px}
 <div id="chlogdlg" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:16px">
   <div style="width:min(100%,400px);max-height:85vh;overflow:auto;background:#14141c;border:1px solid #2a2a36;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:8px">
     <b style="font-size:16px">Changelog</b>
-    <div style="font-size:14px;color:#bbb;line-height:1.5">0.2 — pierwsza aktualizacja<br>• konta i książka adresowa w bazie (nie w kodzie)<br>• panel „Zarządzaj użytkownikami” dla Test1 i adminów: tworzenie kont z numerem -PL.000000001, usuwanie, role Admin i Właściciel<br>• odzyskiwanie hasła kodem widocznym tylko na koncie Test1<br>• PWA — można zainstalować jako aplikację<br>• wysłane wiadomości czekające na serwer nie znikają po odświeżeniu<br>• wersja 0.1: logowanie, czaty, zmiana hasła</div>
+    <div style="font-size:14px;color:#bbb;line-height:1.5">0.2 — pierwsza aktualizacja<br>• konta i książka adresowa w bazie (nie w kodzie)<br>• panel „Zarządzaj użytkownikami” dla Test1 i adminów: tworzenie kont z numerem -PL.000000001, usuwanie, role Admin i Właściciel<br>• odzyskiwanie hasła kodem widocznym tylko na koncie Test1<br>• PWA — można zainstalować jako aplikację<br>• wysłane wiadomości czekające na serwer nie znikają po odświeżeniu<br>• tworzenie konta z własnym hasłem (wpisywanym dwa razy)<br>• prośby o reset hasła widzą wszyscy admini i właściciele<br>• wersja 0.1: logowanie, czaty, zmiana hasła</div>
     <button class="small" id="chlogclose" type="button">Zamknij</button>
   </div>
 </div>
@@ -291,12 +293,14 @@ $('#createbtn').addEventListener('click',async()=>{
   const num='-'+$('#newprefix').value+'.'+$('#newnumber').value.trim();
   if(uname.length<2){ $('#adminerr').textContent='Nazwa musi mieć min. 2 znaki.'; return; }
   if(!/^\\d{9}$/.test($('#newnumber').value.trim())){ $('#adminerr').textContent='Numer to 9 cyfr.'; return; }
-  const pw=[...crypto.getRandomValues(new Uint8Array(5))].map(b=>(b%36).toString(36)).join('');
+  const pw=$('#newpass').value;
+  if(pw.length<5){ $('#adminerr').textContent='Hasło musi mieć więcej niż 4 znaki.'; return; }
+  if(pw!==$('#newpass2').value){ $('#adminerr').textContent='Hasła się różnią.'; return; }
   const passhash=await deriveHash(pw); const storeHash=await sha256x(passhash);
   const r=await api('/api/admin/create',{method:'POST',body:JSON.stringify({username:uname,number:num,hash:storeHash})});
   if(!r.ok){ $('#adminerr').textContent=r.d.error||'Nie udało się utworzyć.'; return; }
-  $('#newuser').value=''; loadUsers();
-  $('#adminerr').textContent='Utworzono '+r.d.username+' ('+r.d.number+'). Hasło: '+pw+' — zapisz je, pokazuje się tylko raz.';
+  $('#newuser').value=''; $('#newpass').value=''; $('#newpass2').value=''; loadUsers();
+  $('#adminerr').textContent='Utworzono '+r.d.username+' ('+r.d.number+').';
 });
 function loadPending(num){ try{ PENDING=JSON.parse(localStorage.getItem('ccs_pending_'+num)||'[]'); }catch(e){ PENDING=[]; } }
 function savePending(){ try{ localStorage.setItem('ccs_pending_'+ME.number, JSON.stringify(PENDING)); }catch(e){} }
@@ -386,7 +390,7 @@ $('#forgot').addEventListener('click',async()=>{
   const {ok,status}=await api('/api/forgot',{method:'POST',body:JSON.stringify({username:RECUSER})});
   if(!ok){ $('#lerr').textContent=status===404?'Osoba nie istnieje':'Nie udało się'; return; }
   $('#reccodein').value=''; $('#recnew').value=''; $('#recnew2').value=''; $('#recerr').textContent='';
-  $('#recmsg').textContent='Kod pojawi się na koncie Test1. Wpisz go tu i ustaw nowe hasło.';
+  $('#recmsg').textContent='Kod pojawi się u admina lub właściciela konta. Wpisz go tu i ustaw nowe hasło.';
   $('#recdlg').classList.remove('hidden');
 });
 $('#recok').addEventListener('click',async()=>{
@@ -601,8 +605,9 @@ async function handle(request, env) {
       }
       const mine = messages.filter((m) => m.from === user.number || m.to === user.number);
       mine.sort((a, b) => a.ts - b.ts);
-      const requests = [];
-      if (user.username.toLowerCase() === 'test1') {
+      let requests = [];
+      const myRoleNow = roleOf(await getUserByLogin(env, user.username));
+      if (myRoleNow === 'owner' || myRoleNow === 'admin') {
         const rl = await env.CCS.list({ prefix: 'resetreq:' });
         for (const k of rl.keys) {
           const target = k.name.slice('resetreq:'.length);
