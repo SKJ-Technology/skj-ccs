@@ -225,13 +225,15 @@ header b{flex:1;font-size:15px}
 <div id="chlogdlg" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:16px">
   <div style="width:min(100%,400px);max-height:85vh;overflow:auto;background:#14141c;border:1px solid #2a2a36;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:8px">
     <b style="font-size:16px">Changelog</b>
-    <div style="font-size:14px;color:#bbb;line-height:1.5">0.2 — pierwsza aktualizacja<br>• konta i książka adresowa w bazie (nie w kodzie)<br>• panel „Zarządzaj użytkownikami” dla Test1 i adminów: tworzenie kont z numerem -PL.000000001, usuwanie, role Admin i Właściciel<br>• odzyskiwanie hasła kodem widocznym tylko na koncie Test1<br>• PWA — można zainstalować jako aplikację<br>• wysłane wiadomości czekające na serwer nie znikają po odświeżeniu<br>• tworzenie konta z własnym hasłem (wpisywanym dwa razy)<br>• prośby o reset hasła widzą wszyscy admini i właściciele<br>• wersja 0.1: logowanie, czaty, zmiana hasła</div>
+    <div style="font-size:14px;color:#bbb;line-height:1.5">0.2 — pierwsza aktualizacja<br>• konta i książka adresowa w bazie (nie w kodzie)<br>• panel „Zarządzaj użytkownikami” dla Test1 i adminów: tworzenie kont z numerem -PL.000000001, usuwanie, role Admin i Właściciel<br>• odzyskiwanie hasła kodem widocznym tylko na koncie Test1<br>• PWA — można zainstalować jako aplikację<br>• wysłane wiadomości czekające na serwer nie znikają po odświeżeniu<br>• tworzenie konta z własnym hasłem (wpisywanym dwa razy)<br>• prośby o reset hasła widzą wszyscy admini i właściciele<br>• nazwa czatu: numer • nazwa użytkownika<br>• wersja 0.1: logowanie, czaty, zmiana hasła</div>
     <button class="small" id="chlogclose" type="button">Zamknij</button>
   </div>
 </div>
 <script>
 const $=s=>document.querySelector(s);
-let ME=null, PEER=null, MSGS=[], PENDING=[], RECUSER=null, LASTCODE=null, ROLE='user', USERLIST=[];
+let ME=null, PEER=null, MSGS=[], PENDING=[], RECUSER=null, LASTCODE=null;
+let ROLE='user', USERLIST=[], NAMES={};
+function label(p){ return NAMES[p] ? p+' • '+NAMES[p] : p; }
 const PREFIXES=['PL','US','GB','DE','FR','ES','IT','SK','CZ','UA','LT','NL','SE','NO','CA','AU','JP','BR','IN'];
 function showResetRequests(reqs){
   const sig=reqs.map(r=>r.username+':'+r.code).join(',');
@@ -319,7 +321,7 @@ function renderList(){
   for(const p of ps){
     const last=[...MSGS].reverse().find(m=>partner(m)===p);
     const row=document.createElement('div'); row.className='row';
-    row.innerHTML='<div class="who"><b>'+esc(p)+'</b><span>'+esc(last?last.text:'')+'</span></div><span style="color:#6a6a7a;font-size:11px">'+(last?time(last.ts):'')+'</span>';
+    row.innerHTML='<div class="who"><b>'+esc(label(p))+'</b><span>'+esc(last?last.text:'')+'</span></div><span style="color:#6a6a7a;font-size:11px">'+(last?time(last.ts):'')+'</span>';
     row.addEventListener('click',()=>openChat(p));
     box.appendChild(row);
   }
@@ -336,13 +338,14 @@ function renderChat(){
   }
   m.scrollTop=m.scrollHeight;
 }
-function openChat(p){ PEER=p; $('#peer').textContent=p; $('#chatview').classList.remove('hidden'); $('#chats').classList.add('hidden'); renderChat(); }
+function openChat(p){ PEER=p; $('#peer').textContent=label(p); $('#chatview').classList.remove('hidden'); $('#chats').classList.add('hidden'); renderChat(); }
 function backToList(){ PEER=null; $('#chatview').classList.add('hidden'); $('#chats').classList.remove('hidden'); renderList(); }
 async function refresh(){
   const {ok,d}=await api('/api/state');
   if(!ok){showLogin();return;}
   if(!ME || ME.number!==d.user.number) loadPending(d.user.number);
-  ME=d.user; MSGS=(d.messages||[]).slice();
+  ME=d.user; MSGS=(d.messages||[]).slice(); NAMES=d.names||{};
+  if(PEER) $('#peer').textContent=label(PEER);
   const ids={}; for(const m of MSGS) ids[m.id]=1;
   PENDING=PENDING.filter(p=>!ids[p.id]);
   for(const p of PENDING) MSGS.push(p);
@@ -615,7 +618,13 @@ async function handle(request, env) {
           if (code) requests.push({ username: target, code });
         }
       }
-      return json({ user, role: roleOf(await getUserByLogin(env, user.username)), messages: mine.slice(-500), resetRequests: requests });
+      const peerNums = {};
+      peerNums[user.number] = user.username;
+      for (const m of mine) {
+        if (!peerNums[m.from]) { const a = await getUserByNumber(env, m.from); if (a) peerNums[m.from] = a.username; }
+        if (!peerNums[m.to]) { const b = await getUserByNumber(env, m.to); if (b) peerNums[m.to] = b.username; }
+      }
+      return json({ user, role: roleOf(await getUserByLogin(env, user.username)), names: peerNums, messages: mine.slice(-500), resetRequests: requests });
     }
 
     if (path === '/api/send' && method === 'POST') {
