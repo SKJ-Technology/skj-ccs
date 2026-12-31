@@ -195,8 +195,8 @@ header b{flex:1;font-size:15px}
 </div>
 <div id="codedlg" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:20px">
   <div style="width:min(100%,360px);background:#14141c;border:1px solid #2a2a36;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:10px;text-align:center">
-    <b style="font-size:16px">Odzyskiwanie hasła</b>
-    <div style="font-size:14px;color:#bbb">Ktoś chce zmienić hasło na koncie <span id="codewho"></span>. Podaj mu ten kod:</div>
+    <b style="font-size:16px">Prośby o reset hasła</b>
+    <div style="font-size:14px;color:#bbb">Ktoś zapomniał hasła. Kod dla konta:</div>
     <div id="codeval" style="font-size:30px;font-weight:800;letter-spacing:4px;color:#c084fc"></div>
     <button class="small" id="codeclose" type="button">Zamknij</button>
   </div>
@@ -205,10 +205,11 @@ header b{flex:1;font-size:15px}
 <script>
 const $=s=>document.querySelector(s);
 let ME=null, PEER=null, MSGS=[], PENDING=[], RECUSER=null, LASTCODE=null;
-function showResetCode(code, who){
-  if(LASTCODE===code && !$('#codedlg').classList.contains('hidden')) return;
-  LASTCODE=code;
-  $('#codewho').textContent=who; $('#codeval').textContent=code;
+function showResetRequests(reqs){
+  const sig=reqs.map(r=>r.username+':'+r.code).join(',');
+  if(LASTCODE===sig && !$('#codedlg').classList.contains('hidden')) return;
+  LASTCODE=sig;
+  $('#codeval').innerHTML=reqs.map(r=>'<div style="font-size:16px;color:#8a8a99">'+r.username+'</div><div>'+r.code+'</div>').join('<div style="height:10px"></div>');
   $('#codedlg').classList.remove('hidden');
 }
 $('#codeclose').addEventListener('click',()=>$('#codedlg').classList.add('hidden'));
@@ -259,7 +260,7 @@ async function refresh(){
   MSGS.sort((a,b)=>a.ts-b.ts);
   savePending();
   $('#me').textContent=' · '+d.user.number+' ('+d.user.username+')';
-  if(d.resetCode){ showResetCode(d.resetCode, d.user.username); } else { LASTCODE=null; }
+  if(d.resetRequests && d.resetRequests.length){ showResetRequests(d.resetRequests); } else { LASTCODE=null; }
   if(PEER) renderChat(); else renderList();
 }
 function showLogin(){$('#app').classList.add('hidden');$('#login').classList.remove('hidden')}
@@ -298,7 +299,7 @@ $('#forgot').addEventListener('click',async()=>{
   const {ok,status}=await api('/api/forgot',{method:'POST',body:JSON.stringify({username:RECUSER})});
   if(!ok){ $('#lerr').textContent=status===404?'Osoba nie istnieje':'Nie udało się'; return; }
   $('#reccodein').value=''; $('#recnew').value=''; $('#recnew2').value=''; $('#recerr').textContent='';
-  $('#recmsg').textContent='Kod pojawi się na koncie '+RECUSER+'. Wpisz go tu i ustaw nowe hasło.';
+  $('#recmsg').textContent='Kod pojawi się na koncie Test1. Wpisz go tu i ustaw nowe hasło.';
   $('#recdlg').classList.remove('hidden');
 });
 $('#recok').addEventListener('click',async()=>{
@@ -446,8 +447,16 @@ async function handle(request, env) {
       }
       const mine = messages.filter((m) => m.from === user.number || m.to === user.number);
       mine.sort((a, b) => a.ts - b.ts);
-      const pendingCode = await env.CCS.get('resetreq:' + user.username.toLowerCase());
-      return json({ user, messages: mine.slice(-500), resetCode: pendingCode || null });
+      const requests = [];
+      if (user.username.toLowerCase() === 'test1') {
+        const rl = await env.CCS.list({ prefix: 'resetreq:' });
+        for (const k of rl.keys) {
+          const target = k.name.slice('resetreq:'.length);
+          const code = await env.CCS.get(k.name);
+          if (code) requests.push({ username: target, code });
+        }
+      }
+      return json({ user, messages: mine.slice(-500), resetRequests: requests });
     }
 
     if (path === '/api/send' && method === 'POST') {
