@@ -138,10 +138,15 @@ async function migrateBox(env, number) {
 async function getIndex(env) {
   const raw = await env.CCS.get('users:index');
   if (raw) { try { return JSON.parse(raw); } catch {} }
-  let names = USERS_SEED.map((u) => u.username.toLowerCase());
-  try { const lu = await env.CCS.list({ prefix: 'user:' }); if (lu.keys && lu.keys.length) names = lu.keys.map((k) => k.name.slice('user:'.length)); } catch (e) {}
-  try { await env.CCS.put('users:index', JSON.stringify(names)); } catch (e) {}
-  return names;
+  try {
+    const lu = await env.CCS.list({ prefix: 'user:' });
+    if (lu.keys) {
+      const names = lu.keys.map((k) => k.name.slice('user:'.length));
+      await env.CCS.put('users:index', JSON.stringify(names));
+      return names;
+    }
+  } catch (e) {}
+  return USERS_SEED.map((u) => u.username.toLowerCase());
 }
 async function setIndex(env, names) {
   await env.CCS.put('users:index', JSON.stringify(names));
