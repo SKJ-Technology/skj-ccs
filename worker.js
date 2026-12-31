@@ -2,11 +2,11 @@ const SALT = 'skj-ccs-v1-salt';
 const ITER = 150000;
 const TTL = 172800; // 2 dni
 // hash = sha256(pbkdf2-sha256(hasło, SALT, 150000))
-const USERS = [
+// konta i książka adresowa siedzą w KV (user:<login>, number:<numer>); to tylko seed przy pierwszym uruchomieniu
+const USERS_SEED = [
   { username: 'Test1', number: '-TS.01', hash: '9c48055a3d96d66a6df8586705d5b60b850d3aa09f3977f22effdfaf2e2aeb73' },
   { username: 'Test2', number: '-TS.02', hash: '9c48055a3d96d66a6df8586705d5b60b850d3aa09f3977f22effdfaf2e2aeb73' },
 ];
-const KNOWN = { '-TS.01': 'Test1', '-TS.02': 'Test2' };
 const ICON192 = 'iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAIAAADdvvtQAAAB00lEQVR42u3dwa2CUBCGUa+hA+uzADe0YwFsaM4WiB2YiZlMBu45BfgM78tl8QcZ637c4F93lwABISAEhIBAQAgIASEgEBACQkAICASEgBAQAgIBISAEhIAQEAgIASEgBAQCQkAICAGBgBAQAkJAICByLN2+0PZ6TPvPeL4/TiDcwkBACAgBISAQEAJCQAgIBESeUfm+sJl3rizd9jInEAJCQAgIAYGAEBACQkAgIAREY2lbWOXOdcbnp656fZxACAgBISAEBAJCQAgIAYGAEBCNLS5Bjcg+FdnLPBeGWxgICAEhIASEgEBACAgBISAIs4U14n1huIWBgBAQAkJAICAEhIAQEAgIASEgBAQCQkAICAEhIBAQAkJACAgEhIAQEAICASEgBISAQEAICAEhICbmNxIb8b4w3MJAQAgIASEgEBACQkAICAREKltYkcjOlfU5lXuZEwgBISAEhIBAQAgIASEgEBACorGx7kfZH8vag2bmuTDcwkBACAgBISAEBAJCQAgIAUFY6RYWMfNe1m3ncgIhIASEgEBACAgBISAQEAJCQJxcuy0MJxACAgEhIASEgEBACAgBISAQEAJCQAgIAYGAEBACQkAgIASEgBAQ/PQFSx8t3hj4mBwAAAAASUVORK5CYII=';
 const ICON512 = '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';
 const MANIFEST = {
@@ -51,6 +51,25 @@ function getCookie(req, name) {
     if (k === name) return v.join('=');
   }
   return null;
+}
+async function ensureSeeded(env) {
+  if (await env.CCS.get('seed:v1')) return;
+  for (const u of USERS_SEED) {
+    const uk = 'user:' + u.username.toLowerCase();
+    if (!(await env.CCS.get(uk))) await env.CCS.put(uk, JSON.stringify({ username: u.username, number: u.number, hash: u.hash }));
+    if (!(await env.CCS.get('number:' + u.number))) await env.CCS.put('number:' + u.number, u.username);
+  }
+  await env.CCS.put('seed:v1', '1');
+}
+async function getUserByLogin(env, login) {
+  const raw = await env.CCS.get('user:' + String(login || '').toLowerCase());
+  if (!raw) return null;
+  try { return JSON.parse(raw); } catch { return null; }
+}
+async function getUserByNumber(env, number) {
+  const login = await env.CCS.get('number:' + number);
+  if (!login) return null;
+  return getUserByLogin(env, login);
 }
 async function hashFor(env, account) {
   const saved = await env.CCS.get('pass:' + account.username.toLowerCase());
@@ -330,6 +349,7 @@ async function handle(request, env) {
     const url = new URL(request.url);
     const path = url.pathname;
     const method = request.method;
+    if (path.startsWith('/api/')) await ensureSeeded(env);
 
     if (method === 'GET' && (path === '/' || path === '/index.html')) return html(PAGE);
     if (method === 'GET' && path === '/manifest.webmanifest') return new Response(JSON.stringify(MANIFEST), { headers: { 'content-type': 'application/manifest+json; charset=utf-8', 'cache-control': 'no-cache' } });
@@ -342,7 +362,7 @@ async function handle(request, env) {
       try { body = await request.json(); } catch {}
       const username = String(body.username || '').trim();
       const passhash = String(body.passhash || '').trim().toLowerCase();
-      const account = USERS.find((u) => u.username.toLowerCase() === username.toLowerCase());
+      const account = await getUserByLogin(env, username);
       const fail = () => json({ error: 'Nieprawidłowy login lub hasło.' }, 401);
       if (!account) return fail();
       if (!/^[0-9a-f]{64}$/.test(passhash)) return fail();
@@ -367,7 +387,7 @@ async function handle(request, env) {
       let body = {};
       try { body = await request.json(); } catch {}
       const username = String(body.username || '').trim();
-      const account = USERS.find((u) => u.username.toLowerCase() === username.toLowerCase());
+      const account = await getUserByLogin(env, username);
       if (!account) return json({ error: 'Osoba nie istnieje', code: 404 }, 404);
       const code = hex(crypto.getRandomValues(new Uint8Array(3))).toUpperCase();
       await env.CCS.put('resetreq:' + account.username.toLowerCase(), code, { expirationTtl: 600 });
@@ -380,7 +400,7 @@ async function handle(request, env) {
       const username = String(body.username || '').trim();
       const code = String(body.code || '').trim().toUpperCase();
       const newhash = String(body.newhash || '').trim().toLowerCase();
-      const account = USERS.find((u) => u.username.toLowerCase() === username.toLowerCase());
+      const account = await getUserByLogin(env, username);
       if (!account) return json({ error: 'Osoba nie istnieje', code: 404 }, 404);
       if (!/^[0-9a-f]{64}$/.test(newhash)) return json({ error: 'Błędne dane.' }, 400);
       const saved = await env.CCS.get('resetreq:' + account.username.toLowerCase());
@@ -396,7 +416,7 @@ async function handle(request, env) {
       try { body = await request.json(); } catch {}
       const oldhash = String(body.oldhash || '').trim().toLowerCase();
       const newhash = String(body.newhash || '').trim().toLowerCase();
-      const account = USERS.find((u) => u.username === user.username);
+      const account = await getUserByLogin(env, user.username);
       if (!account) return json({ error: 'Nie znaleziono konta.' }, 404);
       if (!/^[0-9a-f]{64}$/.test(oldhash) || !/^[0-9a-f]{64}$/.test(newhash)) return json({ error: 'Błędne dane.' }, 400);
       const oldDigest = await sha256Hex(oldhash);
@@ -411,7 +431,8 @@ async function handle(request, env) {
       let body = {};
       try { body = await request.json(); } catch {}
       const number = String(body.number || '').trim();
-      if (!number || !(number in KNOWN)) return json({ error: 'Osoba nie istnieje', code: 404, number }, 404);
+      const target = await getUserByNumber(env, number);
+      if (!target) return json({ error: 'Osoba nie istnieje', code: 404, number }, 404);
       return json({ ok: true, number });
     }
 
@@ -436,7 +457,8 @@ async function handle(request, env) {
       const to = String(body.to || '').trim();
       const text = String(body.text || '').trim();
       if (!text) return json({ error: 'Pusta wiadomość.' }, 400);
-      if (!to || !(to in KNOWN)) return json({ error: 'Osoba nie istnieje', code: 404, to }, 404);
+      const target = await getUserByNumber(env, to);
+      if (!target) return json({ error: 'Osoba nie istnieje', code: 404, to }, 404);
       const ts = Date.now();
       const id = 'msg:' + ts + ':' + hex(crypto.getRandomValues(new Uint8Array(4)));
       await env.CCS.put(id, JSON.stringify({ id, from: user.number, to, text, ts }), { expirationTtl: TTL });
