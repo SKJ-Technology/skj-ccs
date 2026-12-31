@@ -211,7 +211,7 @@ function showResetRequests(reqs){
   $('#codedlg').classList.remove('hidden');
 }
 $('#codeclose').addEventListener('click',()=>$('#codedlg').classList.add('hidden'));
-function loadPending(){ try{ PENDING=JSON.parse(localStorage.getItem('ccs_pending_'+ME.number)||'[]'); }catch(e){ PENDING=[]; } }
+function loadPending(num){ try{ PENDING=JSON.parse(localStorage.getItem('ccs_pending_'+num)||'[]'); }catch(e){ PENDING=[]; } }
 function savePending(){ try{ localStorage.setItem('ccs_pending_'+ME.number, JSON.stringify(PENDING)); }catch(e){} }
 function esc(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 async function api(path,opt){const r=await fetch(path,{headers:{'content-type':'application/json'},...opt});const d=await r.json().catch(()=>({}));return {ok:r.ok,status:r.status,d}}
@@ -250,7 +250,7 @@ function backToList(){ PEER=null; $('#chatview').classList.add('hidden'); $('#ch
 async function refresh(){
   const {ok,d}=await api('/api/state');
   if(!ok){showLogin();return;}
-  if(!ME || ME.number!==d.user.number) loadPending();
+  if(!ME || ME.number!==d.user.number) loadPending(d.user.number);
   ME=d.user; MSGS=(d.messages||[]).slice();
   const ids={}; for(const m of MSGS) ids[m.id]=1;
   PENDING=PENDING.filter(p=>!ids[p.id]);
