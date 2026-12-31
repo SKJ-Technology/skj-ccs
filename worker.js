@@ -127,16 +127,17 @@ let ME=null, PEER=null, MSGS=[];
 function esc(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 async function api(path,opt){const r=await fetch(path,{headers:{'content-type':'application/json'},...opt});const d=await r.json().catch(()=>({}));return {ok:r.ok,status:r.status,d}}
 function time(ts){return new Date(ts).toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'})}
+function partner(m){ return m.from===ME.number ? m.to : m.from; }
 function peers(){
   const list=[];
-  for(const m of MSGS){ const p = m.from===ME.number ? m.to : m.from; if(!list.includes(p)) list.push(p); }
+  for(const m of MSGS){ const p = partner(m); if(!list.includes(p)) list.push(p); }
   return list;
 }
 function renderList(){
   const box=$('#chatlist'); box.innerHTML='';
   const ps=peers();
   for(const p of ps){
-    const last=[...MSGS].reverse().find(m=>m.from===p||m.to===p);
+    const last=[...MSGS].reverse().find(m=>partner(m)===p);
     const row=document.createElement('div'); row.className='row';
     row.innerHTML='<div class="who"><b>'+esc(p)+'</b><span>'+esc(last?last.text:'')+'</span></div><span style="color:#6a6a7a;font-size:11px">'+(last?time(last.ts):'')+'</span>';
     row.addEventListener('click',()=>openChat(p));
@@ -147,7 +148,7 @@ function renderList(){
 function renderChat(){
   const m=$('#msgs'); m.innerHTML='';
   for(const x of MSGS){
-    if(x.from!==PEER && x.to!==PEER) continue;
+    if(partner(x)!==PEER) continue;
     const el=document.createElement('div');
     el.className='msg '+(x.from===ME.number?'out':'in');
     el.innerHTML=esc(x.text)+'<span class="meta">'+time(x.ts)+'</span>';
@@ -194,7 +195,9 @@ async function send(){
   const text=$('#text').value.trim(); if(!text||!PEER) return;
   const {ok,status,d}=await api('/api/send',{method:'POST',body:JSON.stringify({to:PEER,text})});
   if(!ok){$('#note').textContent=status===404?('Error 404 · Osoba nie istnieje: '+PEER):(d.error||'Błąd wysyłania');return;}
-  $('#text').value=''; await refresh();
+  $('#text').value='';
+  MSGS.push({from:ME.number,to:PEER,text,ts:Date.now()});
+  renderChat(); await refresh();
 }
 $('#send').addEventListener('click',send);
 $('#text').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();send();}});
