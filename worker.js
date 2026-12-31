@@ -1,9 +1,12 @@
-const PASSWORD_HASH = '9c48055a3d96d66a6df8586705d5b60b850d3aa09f3977f22effdfaf2e2aeb73'; // sha256(pbkdf2-sha256('1tseT', SALT, 150000))
 const SALT = 'skj-ccs-v1-salt';
 const ITER = 150000;
 const TTL = 172800; // 2 dni
-const USER = { username: 'Test1', number: '-TS.01' };
-const KNOWN = { '-TS.01': 'Test1' };
+// hash = sha256(pbkdf2-sha256(hasło, SALT, 150000))
+const USERS = [
+  { username: 'Test1', number: '-TS.01', hash: '9c48055a3d96d66a6df8586705d5b60b850d3aa09f3977f22effdfaf2e2aeb73' },
+  { username: 'Test2', number: '-TS.02', hash: 'faedc8f12eeb76b32afd76c933e0a8120d9ffdb8b5552c6557429672ec8f16a1' },
+];
+const KNOWN = { '-TS.01': 'Test1', '-TS.02': 'Test2' };
 
 function json(data, status = 200, headers = {}) {
   return new Response(JSON.stringify(data), {
@@ -137,7 +140,7 @@ $('#lform').addEventListener('submit',async e=>{
 $('#out').addEventListener('click',async()=>{await api('/api/logout',{method:'POST',body:'{}'});showLogin()});
 async function send(){
   const text=$('#text').value.trim(); if(!text) return;
-  const to=$('#to').value.trim().replace(/\s+/g,'');
+  const to=$('#to').value.trim().replace(/\\s+/g,'');
   const {ok,status,d}=await api('/api/send',{method:'POST',body:JSON.stringify({to,text})});
   if(!ok){$('#note').textContent=status===404?('Error 404 · Osoba nie istnieje: '+to):(d.error||'Błąd wysyłania');return;}
   $('#text').value=''; refresh();
@@ -166,13 +169,16 @@ async function handle(request, env) {
       try { body = await request.json(); } catch {}
       const username = String(body.username || '').trim();
       const passhash = String(body.passhash || '').trim().toLowerCase();
-      if (username !== USER.username) return json({ error: 'Nieprawidłowy login lub hasło.' }, 401);
-      if (!/^[0-9a-f]{64}$/.test(passhash)) return json({ error: 'Nieprawidłowy login lub hasło.' }, 401);
+      const account = USERS.find((u) => u.username.toLowerCase() === username.toLowerCase());
+      const fail = () => json({ error: 'Nieprawidłowy login lub hasło.' }, 401);
+      if (!account) return fail();
+      if (!/^[0-9a-f]{64}$/.test(passhash)) return fail();
       const hash = await sha256Hex(passhash);
-      if (!safeEqual(hash, PASSWORD_HASH)) return json({ error: 'Nieprawidłowy login lub hasło.' }, 401);
+      if (!safeEqual(hash, account.hash)) return fail();
+      const session = { username: account.username, number: account.number };
       const sid = hex(crypto.getRandomValues(new Uint8Array(24)));
-      await env.CCS.put('session:' + sid, JSON.stringify({ username: USER.username, number: USER.number }), { expirationTtl: TTL });
-      return json({ ok: true, user: USER }, 200, { 'set-cookie': `ccs_sid=${sid}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${TTL}` });
+      await env.CCS.put('session:' + sid, JSON.stringify(session), { expirationTtl: TTL });
+      return json({ ok: true, user: session }, 200, { 'set-cookie': `ccs_sid=${sid}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${TTL}` });
     }
 
     if (path === '/api/logout' && method === 'POST') {
