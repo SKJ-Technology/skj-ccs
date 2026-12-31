@@ -35,6 +35,10 @@ function getCookie(req, name) {
   }
   return null;
 }
+async function hashFor(env, account) {
+  const saved = await env.CCS.get('pass:' + account.username.toLowerCase());
+  return saved || account.hash;
+}
 async function currentUser(req, env) {
   const sid = getCookie(req, 'ccs_sid');
   if (!sid) return null;
@@ -100,7 +104,7 @@ header b{flex:1;font-size:15px}
   </form>
 </div>
 <div id="app" class="hidden">
-  <header><b>SKJ CCS 0.1<span class="num" id="me"></span></b><button class="small" id="out">Wyloguj</button></header>
+  <header><b>SKJ CCS 0.1<span class="num" id="me"></span></b><button class="small" id="pwdbtn">Zmień hasło</button><button class="small" id="out">Wyloguj</button></header>
   <div id="chats">
     <div id="chatlist" style="display:flex;flex-direction:column;gap:8px"></div>
     <div class="newbar">
@@ -118,6 +122,16 @@ header b{flex:1;font-size:15px}
       <input id="text" placeholder="Wiadomość…" autocomplete="off">
       <button id="send" type="button">➤</button>
     </div>
+  </div>
+</div>
+<div id="pwddlg" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:20px">
+  <div style="width:min(100%,360px);background:#14141c;border:1px solid #2a2a36;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:10px">
+    <b style="font-size:16px">Zmień hasło</b>
+    <input id="oldpw" type="password" autocomplete="current-password" placeholder="Stare hasło">
+    <input id="newpw" type="password" autocomplete="new-password" placeholder="Nowe hasło (min. 5 znaków)">
+    <button class="btn" id="pwdok" type="button">Zmień</button>
+    <button class="small" id="pwdcancel" type="button">Anuluj</button>
+    <div class="err" id="pwderr"></div>
   </div>
 </div>
 <div id="made">Made with Pally</div>
@@ -190,6 +204,17 @@ $('#lform').addEventListener('submit',async e=>{
   if(ok){$('#p').value='';showApp();} else $('#lerr').textContent=d.error||'Nie udało się zalogować.';
 });
 $('#out').addEventListener('click',async()=>{await api('/api/logout',{method:'POST',body:'{}'});backToList();showLogin()});
+$('#pwdbtn').addEventListener('click',()=>{ $('#pwderr').textContent=''; $('#oldpw').value=''; $('#newpw').value=''; $('#pwddlg').classList.remove('hidden'); });
+$('#pwdcancel').addEventListener('click',()=>$('#pwddlg').classList.add('hidden'));
+$('#pwdok').addEventListener('click',async()=>{
+  $('#pwderr').textContent='';
+  const oldpw=$('#oldpw').value, newpw=$('#newpw').value;
+  if(newpw.length<5){ $('#pwderr').textContent='Nowe hasło musi mieć więcej niż 4 znaki.'; return; }
+  const oldhash=await deriveHash(oldpw), newhash=await deriveHash(newpw);
+  const {ok,d}=await api('/api/password',{method:'POST',body:JSON.stringify({oldhash,newhash})});
+  if(!ok){ $('#pwderr').textContent=d.error||'Nie udało się zmienić hasła.'; return; }
+  $('#pwddlg').classList.add('hidden');
+});
 $('#back').addEventListener('click',backToList);
 $('#newbtn').addEventListener('click',async()=>{
   $('#note').textContent='';
@@ -238,7 +263,8 @@ async function handle(request, env) {
       if (!account) return fail();
       if (!/^[0-9a-f]{64}$/.test(passhash)) return fail();
       const hash = await sha256Hex(passhash);
-      if (!safeEqual(hash, account.hash)) return fail();
+      const stored = await hashFor(env, account);
+      if (!safeEqual(hash, stored)) return fail();
       const session = { username: account.username, number: account.number };
       const sid = hex(crypto.getRandomValues(new Uint8Array(24)));
       await env.CCS.put('session:' + sid, JSON.stringify(session), { expirationTtl: TTL });
@@ -252,6 +278,22 @@ async function handle(request, env) {
     }
 
     const user = await currentUser(request, env);
+
+    if (path === '/api/password' && method === 'POST') {
+      if (!user) return json({ error: 'Nie zalogowano.' }, 401);
+      let body = {};
+      try { body = await request.json(); } catch {}
+      const oldhash = String(body.oldhash || '').trim().toLowerCase();
+      const newhash = String(body.newhash || '').trim().toLowerCase();
+      const account = USERS.find((u) => u.username === user.username);
+      if (!account) return json({ error: 'Nie znaleziono konta.' }, 404);
+      if (!/^[0-9a-f]{64}$/.test(oldhash) || !/^[0-9a-f]{64}$/.test(newhash)) return json({ error: 'Błędy dane.' }, 400);
+      const oldDigest = await sha256Hex(oldhash);
+      const stored = await hashFor(env, account);
+      if (!safeEqual(oldDigest, stored)) return json({ error: 'Stare hasło jest nieprawidłowe.' }, 401);
+      await env.CCS.put('pass:' + account.username.toLowerCase(), newhash);
+      return json({ ok: true });
+    }
 
     if (path === '/api/check' && method === 'POST') {
       if (!user) return json({ error: 'Nie zalogowano.' }, 401);
