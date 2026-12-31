@@ -100,6 +100,7 @@ header b{flex:1;font-size:15px}
     <input id="u" autocomplete="username" placeholder="Login" value="">
     <input id="p" type="password" autocomplete="current-password" placeholder="Hasło">
     <button class="btn" type="submit">Zaloguj</button>
+    <button class="small" id="forgot" type="button" style="background:none;border:0;color:#8a8a99">Zapomniałem hasła 😭😭😭</button>
     <div class="err" id="lerr"></div>
   </form>
 </div>
@@ -129,9 +130,18 @@ header b{flex:1;font-size:15px}
     <b style="font-size:16px">Zmień hasło</b>
     <input id="oldpw" type="password" autocomplete="current-password" placeholder="Stare hasło">
     <input id="newpw" type="password" autocomplete="new-password" placeholder="Nowe hasło (min. 5 znaków)">
+    <input id="newpw2" type="password" autocomplete="new-password" placeholder="Powtórz nowe hasło">
     <button class="btn" id="pwdok" type="button">Zmień</button>
     <button class="small" id="pwdcancel" type="button">Anuluj</button>
     <div class="err" id="pwderr"></div>
+  </div>
+</div>
+<div id="recdlg" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:20px">
+  <div style="width:min(100%,360px);background:#14141c;border:1px solid #2a2a36;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:10px;text-align:center">
+    <b style="font-size:16px">Odzyskiwanie dostępu</b>
+    <div id="recmsg" style="font-size:14px;color:#bbb"></div>
+    <div id="reccode" style="font-size:30px;font-weight:800;letter-spacing:4px;color:#c084fc"></div>
+    <button class="small" id="reccancel" type="button">Zamknij</button>
   </div>
 </div>
 <div id="made">Made with Pally</div>
@@ -204,17 +214,29 @@ $('#lform').addEventListener('submit',async e=>{
   if(ok){$('#p').value='';showApp();} else $('#lerr').textContent=d.error||'Nie udało się zalogować.';
 });
 $('#out').addEventListener('click',async()=>{await api('/api/logout',{method:'POST',body:'{}'});backToList();showLogin()});
-$('#pwdbtn').addEventListener('click',()=>{ $('#pwderr').textContent=''; $('#oldpw').value=''; $('#newpw').value=''; $('#pwddlg').classList.remove('hidden'); });
+$('#pwdbtn').addEventListener('click',()=>{ $('#pwderr').textContent=''; $('#oldpw').value=''; $('#newpw').value=''; $('#newpw2').value=''; $('#pwddlg').classList.remove('hidden'); });
 $('#pwdcancel').addEventListener('click',()=>$('#pwddlg').classList.add('hidden'));
 $('#pwdok').addEventListener('click',async()=>{
   $('#pwderr').textContent='';
   const oldpw=$('#oldpw').value, newpw=$('#newpw').value;
   if(newpw.length<5){ $('#pwderr').textContent='Nowe hasło musi mieć więcej niż 4 znaki.'; return; }
+  if(newpw!==$('#newpw2').value){ $('#pwderr').textContent='Nowe hasła się różnią.'; return; }
   const oldhash=await deriveHash(oldpw), newhash=await deriveHash(newpw);
   const {ok,d}=await api('/api/password',{method:'POST',body:JSON.stringify({oldhash,newhash})});
   if(!ok){ $('#pwderr').textContent=d.error||'Nie udało się zmienić hasła.'; return; }
   $('#pwddlg').classList.add('hidden');
 });
+$('#forgot').addEventListener('click',async()=>{
+  $('#lerr').textContent='';
+  const user=$('#u').value.trim();
+  if(!user){ $('#lerr').textContent='Wpisz login, żeby odzyskać hasło.'; return; }
+  const {ok,status,d}=await api('/api/recover',{method:'POST',body:JSON.stringify({username:user})});
+  if(!ok){ $('#lerr').textContent=status===404?'Osoba nie istnieje':'Nie udało się odzyskać hasła.'; return; }
+  $('#recmsg').textContent='Kod dla konta '+d.username+':';
+  $('#reccode').textContent=d.code;
+  $('#recdlg').classList.remove('hidden');
+});
+$('#reccancel').addEventListener('click',()=>$('#recdlg').classList.add('hidden'));
 $('#back').addEventListener('click',backToList);
 $('#newbtn').addEventListener('click',async()=>{
   $('#note').textContent='';
@@ -279,6 +301,17 @@ async function handle(request, env) {
 
     const user = await currentUser(request, env);
 
+    if (path === '/api/recover' && method === 'POST') {
+      let body = {};
+      try { body = await request.json(); } catch {}
+      const username = String(body.username || '').trim();
+      const account = USERS.find((u) => u.username.toLowerCase() === username.toLowerCase());
+      if (!account) return json({ error: 'Osoba nie istnieje', code: 404 }, 404);
+      const code = hex(crypto.getRandomValues(new Uint8Array(3))).toUpperCase();
+      await env.CCS.put('recover:' + account.username.toLowerCase(), code, { expirationTtl: 3600 });
+      return json({ ok: true, username: account.username, code });
+    }
+
     if (path === '/api/password' && method === 'POST') {
       if (!user) return json({ error: 'Nie zalogowano.' }, 401);
       let body = {};
@@ -287,7 +320,7 @@ async function handle(request, env) {
       const newhash = String(body.newhash || '').trim().toLowerCase();
       const account = USERS.find((u) => u.username === user.username);
       if (!account) return json({ error: 'Nie znaleziono konta.' }, 404);
-      if (!/^[0-9a-f]{64}$/.test(oldhash) || !/^[0-9a-f]{64}$/.test(newhash)) return json({ error: 'Błędy dane.' }, 400);
+      if (!/^[0-9a-f]{64}$/.test(oldhash) || !/^[0-9a-f]{64}$/.test(newhash)) return json({ error: 'Błędne dane.' }, 400);
       const oldDigest = await sha256Hex(oldhash);
       const stored = await hashFor(env, account);
       if (!safeEqual(oldDigest, stored)) return json({ error: 'Stare hasło jest nieprawidłowe.' }, 401);
