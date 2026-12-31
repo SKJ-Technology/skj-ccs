@@ -139,7 +139,6 @@ header b{flex:1;font-size:15px}
       <button class="small" id="newbtn" type="button">Nowy czat</button>
     </div>
     <div id="note"></div>
-    <div id="recview" style="color:#6a6a7a;font-size:12px;text-align:center;padding:6px 12px"></div>
   </div>
   <div id="chatview" class="hidden">
     <div style="display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid #22222e;background:#101018">
@@ -166,8 +165,8 @@ header b{flex:1;font-size:15px}
 <div id="recdlg" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:20px">
   <div style="width:min(100%,360px);background:#14141c;border:1px solid #2a2a36;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:10px;text-align:center">
     <b style="font-size:16px">Odzyskiwanie dostępu</b>
-    <div id="recmsg" style="font-size:14px;color:#bbb">Wpisz swój kod odzyskania i nowe hasło.</div>
-    <input id="reccodein" autocomplete="off" autocapitalize="characters" placeholder="Kod odzyskania">
+    <div id="recmsg" style="font-size:14px;color:#bbb">Wpisz kod i nowe hasło.</div>
+    <input id="reccodein" autocomplete="off" autocapitalize="characters" placeholder="Kod">
     <input id="recnew" type="password" autocomplete="new-password" placeholder="Nowe hasło (min. 5 znaków)">
     <input id="recnew2" type="password" autocomplete="new-password" placeholder="Powtórz nowe hasło">
     <button class="btn" id="recok" type="button">Ustaw nowe hasło</button>
@@ -175,10 +174,25 @@ header b{flex:1;font-size:15px}
     <div class="err" id="recerr"></div>
   </div>
 </div>
+<div id="codedlg" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:20px">
+  <div style="width:min(100%,360px);background:#14141c;border:1px solid #2a2a36;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:10px;text-align:center">
+    <b style="font-size:16px">Odzyskiwanie hasła</b>
+    <div style="font-size:14px;color:#bbb">Ktoś chce zmienić hasło na koncie <span id="codewho"></span>. Podaj mu ten kod:</div>
+    <div id="codeval" style="font-size:30px;font-weight:800;letter-spacing:4px;color:#c084fc"></div>
+    <button class="small" id="codeclose" type="button">Zamknij</button>
+  </div>
+</div>
 <div id="made">Made with Pally</div>
 <script>
 const $=s=>document.querySelector(s);
-let ME=null, PEER=null, MSGS=[], PENDING=[], RECUSER=null;
+let ME=null, PEER=null, MSGS=[], PENDING=[], RECUSER=null, LASTCODE=null;
+function showResetCode(code, who){
+  if(LASTCODE===code && !$('#codedlg').classList.contains('hidden')) return;
+  LASTCODE=code;
+  $('#codewho').textContent=who; $('#codeval').textContent=code;
+  $('#codedlg').classList.remove('hidden');
+}
+$('#codeclose').addEventListener('click',()=>$('#codedlg').classList.add('hidden'));
 function loadPending(){ try{ PENDING=JSON.parse(localStorage.getItem('ccs_pending_'+ME.number)||'[]'); }catch(e){ PENDING=[]; } }
 function savePending(){ try{ localStorage.setItem('ccs_pending_'+ME.number, JSON.stringify(PENDING)); }catch(e){} }
 function esc(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
@@ -226,7 +240,7 @@ async function refresh(){
   MSGS.sort((a,b)=>a.ts-b.ts);
   savePending();
   $('#me').textContent=' · '+d.user.number+' ('+d.user.username+')';
-  if(d.recoveryCode) $('#recview').textContent='Twój kod odzyskania: '+d.recoveryCode+' (nie pokazuj nikomu)';
+  if(d.resetCode){ showResetCode(d.resetCode, d.user.username); } else { LASTCODE=null; }
   if(PEER) renderChat(); else renderList();
 }
 function showLogin(){$('#app').classList.add('hidden');$('#login').classList.remove('hidden')}
@@ -258,12 +272,14 @@ $('#pwdok').addEventListener('click',async()=>{
   if(!ok){ $('#pwderr').textContent=d.error||'Nie udało się zmienić hasła.'; return; }
   $('#pwddlg').classList.add('hidden');
 });
-$('#forgot').addEventListener('click',()=>{
+$('#forgot').addEventListener('click',async()=>{
   $('#lerr').textContent='';
   RECUSER=$('#u').value.trim();
   if(!RECUSER){ $('#lerr').textContent='Wpisz login, żeby odzyskać hasło.'; return; }
+  const {ok,status}=await api('/api/forgot',{method:'POST',body:JSON.stringify({username:RECUSER})});
+  if(!ok){ $('#lerr').textContent=status===404?'Osoba nie istnieje':'Nie udało się'; return; }
   $('#reccodein').value=''; $('#recnew').value=''; $('#recnew2').value=''; $('#recerr').textContent='';
-  $('#recmsg').textContent='Konto '+RECUSER+' — wpisz kod odzyskania i nowe hasło.';
+  $('#recmsg').textContent='Kod pojawi się na koncie '+RECUSER+'. Wpisz go tu i ustaw nowe hasło.';
   $('#recdlg').classList.remove('hidden');
 });
 $('#recok').addEventListener('click',async()=>{
@@ -347,6 +363,17 @@ async function handle(request, env) {
 
     const user = await currentUser(request, env);
 
+    if (path === '/api/forgot' && method === 'POST') {
+      let body = {};
+      try { body = await request.json(); } catch {}
+      const username = String(body.username || '').trim();
+      const account = USERS.find((u) => u.username.toLowerCase() === username.toLowerCase());
+      if (!account) return json({ error: 'Osoba nie istnieje', code: 404 }, 404);
+      const code = hex(crypto.getRandomValues(new Uint8Array(3))).toUpperCase();
+      await env.CCS.put('resetreq:' + account.username.toLowerCase(), code, { expirationTtl: 600 });
+      return json({ ok: true });
+    }
+
     if (path === '/api/reset' && method === 'POST') {
       let body = {};
       try { body = await request.json(); } catch {}
@@ -356,12 +383,11 @@ async function handle(request, env) {
       const account = USERS.find((u) => u.username.toLowerCase() === username.toLowerCase());
       if (!account) return json({ error: 'Osoba nie istnieje', code: 404 }, 404);
       if (!/^[0-9a-f]{64}$/.test(newhash)) return json({ error: 'Błędne dane.' }, 400);
-      const saved = await env.CCS.get('recover:' + account.username.toLowerCase());
-      if (!saved || saved.toUpperCase() !== code) return json({ error: 'Kod odzyskania jest nieprawidłowy.' }, 401);
+      const saved = await env.CCS.get('resetreq:' + account.username.toLowerCase());
+      if (!saved || saved.toUpperCase() !== code) return json({ error: 'Kod jest nieprawidłowy lub wygasł.' }, 401);
       await env.CCS.put('pass:' + account.username.toLowerCase(), await sha256Hex(newhash));
-      const fresh = hex(crypto.getRandomValues(new Uint8Array(3))).toUpperCase();
-      await env.CCS.put('recover:' + account.username.toLowerCase(), fresh);
-      return json({ ok: true, recoveryCode: fresh });
+      await env.CCS.delete('resetreq:' + account.username.toLowerCase());
+      return json({ ok: true });
     }
 
     if (path === '/api/password' && method === 'POST') {
@@ -399,10 +425,8 @@ async function handle(request, env) {
       }
       const mine = messages.filter((m) => m.from === user.number || m.to === user.number);
       mine.sort((a, b) => a.ts - b.ts);
-      const key = 'recover:' + user.username.toLowerCase();
-      let rec = await env.CCS.get(key);
-      if (!rec) { rec = hex(crypto.getRandomValues(new Uint8Array(3))).toUpperCase(); await env.CCS.put(key, rec); }
-      return json({ user, messages: mine.slice(-500), recoveryCode: rec });
+      const pendingCode = await env.CCS.get('resetreq:' + user.username.toLowerCase());
+      return json({ user, messages: mine.slice(-500), resetCode: pendingCode || null });
     }
 
     if (path === '/api/send' && method === 'POST') {
