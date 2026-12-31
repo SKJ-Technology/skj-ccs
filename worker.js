@@ -140,7 +140,7 @@ $('#lform').addEventListener('submit',async e=>{
 $('#out').addEventListener('click',async()=>{await api('/api/logout',{method:'POST',body:'{}'});showLogin()});
 async function send(){
   const text=$('#text').value.trim(); if(!text) return;
-  const to=$('#to').value.trim().replace(/\\s+/g,'');
+  const to=$('#to').value.trim().replace(/\s+/g,'');
   const {ok,status,d}=await api('/api/send',{method:'POST',body:JSON.stringify({to,text})});
   if(!ok){$('#note').textContent=status===404?('Error 404 · Osoba nie istnieje: '+to):(d.error||'Błąd wysyłania');return;}
   $('#text').value=''; refresh();
@@ -196,8 +196,9 @@ async function handle(request, env) {
         const raw = await env.CCS.get(k.name);
         if (raw) { try { messages.push(JSON.parse(raw)); } catch {} }
       }
-      messages.sort((a, b) => a.ts - b.ts);
-      return json({ user, messages: messages.slice(-200), numbers: Object.keys(KNOWN) });
+      const mine = messages.filter((m) => m.from === user.number || m.to === user.number);
+      mine.sort((a, b) => a.ts - b.ts);
+      return json({ user, messages: mine.slice(-200), numbers: Object.keys(KNOWN) });
     }
 
     if (path === '/api/send' && method === 'POST') {
