@@ -209,6 +209,8 @@ header b{flex:1 1 100%;font-size:15px}
   <div style="width:min(100%,420px);max-height:90vh;overflow:auto;background:#14141c;border:1px solid #2a2a36;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px">
     <b style="font-size:16px">Użytkownicy</b>
     <div id="userlist" style="display:flex;flex-direction:column;gap:8px"></div>
+    <button class="small hidden" id="revealbtn" type="button">Podgląd hasła</button>
+    <div id="pwdview" style="font-size:13px;color:#bbb;line-height:1.5"></div>
     <b style="font-size:14px;margin-top:6px">Utwórz konto</b>
     <input id="newuser" placeholder="Nazwa użytkownika" autocomplete="off">
     <input id="newpass" type="password" autocomplete="new-password" placeholder="Hasło (min. 5 znaków)">
@@ -225,7 +227,7 @@ header b{flex:1 1 100%;font-size:15px}
 <div id="chlogdlg" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:16px">
   <div style="width:min(100%,400px);max-height:85vh;overflow:auto;background:#14141c;border:1px solid #2a2a36;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:8px">
     <b style="font-size:16px">Changelog</b>
-    <div style="font-size:14px;color:#bbb;line-height:1.5">0.2 — pierwsza aktualizacja<br>• konta i książka adresowa w bazie (nie w kodzie)<br>• panel „Zarządzaj użytkownikami” dla Test1 i adminów: tworzenie kont z numerem -PL.000000001, usuwanie, role Admin i Właściciel<br>• odzyskiwanie hasła kodem widocznym tylko na koncie Test1<br>• PWA — można zainstalować jako aplikację<br>• wysłane wiadomości czekające na serwer nie znikają po odświeżeniu<br>• tworzenie konta z własnym hasłem (wpisywanym dwa razy)<br>• prośby o reset hasła widzą wszyscy admini i właściciele<br>• nazwa czatu: numer • nazwa użytkownika<br>• admin/właściciel może zmienić hasło innemu kontu (przycisk „Hasło” w panelu)<br>• nazwa konta nie może zawierać spacji<br>• poprawka wyglądu nagłówka na telefonie (przyciski nie nachodzą na pasek)<br>• wersja 0.1: logowanie, czaty, zmiana hasła</div>
+    <div style="font-size:14px;color:#bbb;line-height:1.5">0.2 — pierwsza aktualizacja<br>• konta i książka adresowa w bazie (nie w kodzie)<br>• panel „Zarządzaj użytkownikami” dla Test1 i adminów: tworzenie kont z numerem -PL.000000001, usuwanie, role Admin i Właściciel<br>• odzyskiwanie hasła kodem widocznym tylko na koncie Test1<br>• PWA — można zainstalować jako aplikację<br>• wysłane wiadomości czekające na serwer nie znikają po odświeżeniu<br>• tworzenie konta z własnym hasłem (wpisywanym dwa razy)<br>• prośby o reset hasła widzą wszyscy admini i właściciele<br>• nazwa czatu: numer • nazwa użytkownika<br>• admin/właściciel może zmienić hasło innemu kontu (przycisk „Hasło” w panelu)<br>• nazwa konta nie może zawierać spacji<br>• właściciel ma guzik „Podgląd hasła” w panelu (pyta o hasło zalogowanego konta)<br>• poprawka wyglądu nagłówka na telefonie (przyciski nie nachodzą na pasek)<br>• wersja 0.1: logowanie, czaty, zmiana hasła</div>
     <button class="small" id="chlogclose" type="button">Zamknij</button>
   </div>
 </div>
@@ -277,7 +279,7 @@ function renderUsers(){
         if(p2===null) return;
         if(p1!==p2){ $('#adminerr').textContent='Hasła się różnią.'; return; }
         const ph=await sha256x(await deriveHash(p1));
-        const r=await api('/api/admin/setpass',{method:'POST',body:JSON.stringify({username:u.username,hash:ph})});
+        const r=await api('/api/admin/setpass',{method:'POST',body:JSON.stringify({username:u.username,hash:ph,pw:p1})});
         $('#adminerr').textContent=r.ok?('Hasło dla '+u.username+' zmienione.'):(r.d.error||'Nie udało się zmienić hasła.');
       });
       row.appendChild(ch);
@@ -301,7 +303,16 @@ async function loadUsers(){
   USERLIST=d.users||[]; $('#adminerr').textContent=''; renderUsers();
   $('#newnumber').value=nextFree($('#newprefix').value);
 }
-$('#admbtn').addEventListener('click',()=>{ $('#adminerr').textContent=''; $('#admindlg').classList.remove('hidden'); loadUsers(); });
+$('#admbtn').addEventListener('click',()=>{ $('#adminerr').textContent=''; $('#pwdview').innerHTML=''; $('#revealbtn').classList.toggle('hidden', ROLE!=='owner'); $('#admindlg').classList.remove('hidden'); loadUsers(); });
+$('#revealbtn').addEventListener('click',async()=>{
+  $('#adminerr').textContent=''; $('#pwdview').innerHTML='';
+  const pw=prompt('Podaj hasło aktualnie zalogowanego użytkownika:');
+  if(pw===null) return;
+  const ph=await deriveHash(pw);
+  const r=await api('/api/admin/reveal',{method:'POST',body:JSON.stringify({passhash:ph})});
+  if(!r.ok){ $('#adminerr').textContent=r.d.error||'Nie udało się pokazać haseł.'; return; }
+  $('#pwdview').innerHTML=r.d.users.map(u=>'<div>'+esc(u.username)+' <span style="color:#6a6a7a">'+esc(u.number)+'</span>: '+(u.password?esc(u.password):'<span style="color:#6a6a7a">(brak — ustawione przed 0.2)</span>')+'</div>').join('');
+});
 $('#adminclose').addEventListener('click',()=>$('#admindlg').classList.add('hidden'));
 $('#newprefix').addEventListener('change',()=>{ $('#newnumber').value=nextFree($('#newprefix').value); });
 $('#createbtn').addEventListener('click',async()=>{
@@ -315,7 +326,7 @@ $('#createbtn').addEventListener('click',async()=>{
   if(pw.length<5){ $('#adminerr').textContent='Hasło musi mieć więcej niż 4 znaki.'; return; }
   if(pw!==$('#newpass2').value){ $('#adminerr').textContent='Hasła się różnią.'; return; }
   const passhash=await deriveHash(pw); const storeHash=await sha256x(passhash);
-  const r=await api('/api/admin/create',{method:'POST',body:JSON.stringify({username:uname,number:num,hash:storeHash})});
+  const r=await api('/api/admin/create',{method:'POST',body:JSON.stringify({username:uname,number:num,hash:storeHash,pw})});
   if(!r.ok){ $('#adminerr').textContent=r.d.error||'Nie udało się utworzyć.'; return; }
   $('#newuser').value=''; $('#newpass').value=''; $('#newpass2').value=''; loadUsers();
   $('#adminerr').textContent='Utworzono '+r.d.username+' ('+r.d.number+').';
@@ -398,7 +409,7 @@ $('#pwdok').addEventListener('click',async()=>{
   if(newpw.length<5){ $('#pwderr').textContent='Nowe hasło musi mieć więcej niż 4 znaki.'; return; }
   if(newpw!==$('#newpw2').value){ $('#pwderr').textContent='Nowe hasła się różnią.'; return; }
   const oldhash=await deriveHash(oldpw), newhash=await deriveHash(newpw);
-  const {ok,d}=await api('/api/password',{method:'POST',body:JSON.stringify({oldhash,newhash})});
+  const {ok,d}=await api('/api/password',{method:'POST',body:JSON.stringify({oldhash,newhash,newplain:newpw})});
   if(!ok){ $('#pwderr').textContent=d.error||'Nie udało się zmienić hasła.'; return; }
   $('#pwddlg').classList.add('hidden');
 });
@@ -418,7 +429,7 @@ $('#recok').addEventListener('click',async()=>{
   if(newpw.length<5){ $('#recerr').textContent='Nowe hasło musi mieć więcej niż 4 znaki.'; return; }
   if(newpw!==$('#recnew2').value){ $('#recerr').textContent='Nowe hasła się różnią.'; return; }
   const newhash=await deriveHash(newpw);
-  const {ok,d}=await api('/api/reset',{method:'POST',body:JSON.stringify({username:RECUSER,code:$('#reccodein').value.trim(),newhash})});
+  const {ok,d}=await api('/api/reset',{method:'POST',body:JSON.stringify({username:RECUSER,code:$('#reccodein').value.trim(),newhash,newplain:newpw})});
   if(!ok){ $('#recerr').textContent=d.error||'Nie udało się ustawić hasła.'; return; }
   $('#recdlg').classList.add('hidden');
   $('#lerr').textContent='Hasło zmienione — zaloguj się nowym.';
@@ -519,6 +530,7 @@ async function handle(request, env) {
       if (!saved || saved.toUpperCase() !== code) return json({ error: 'Kod jest nieprawidłowy lub wygasł.' }, 401);
       await env.CCS.put('pass:' + account.username.toLowerCase(), await sha256Hex(newhash));
       await env.CCS.delete('resetreq:' + account.username.toLowerCase());
+      if (typeof body.newplain === 'string' && body.newplain.length) await env.CCS.put('vault:' + account.username.toLowerCase(), body.newplain);
       return json({ ok: true });
     }
 
@@ -535,6 +547,7 @@ async function handle(request, env) {
       const stored = await hashFor(env, account);
       if (!safeEqual(oldDigest, stored)) return json({ error: 'Stare hasło jest nieprawidłowe.' }, 401);
       await env.CCS.put('pass:' + account.username.toLowerCase(), await sha256Hex(newhash));
+      if (typeof body.newplain === 'string' && body.newplain.length) await env.CCS.put('vault:' + account.username.toLowerCase(), body.newplain);
       return json({ ok: true });
     }
 
@@ -570,6 +583,7 @@ async function handle(request, env) {
       const rec = { username, number, hash, role: 'user' };
       await env.CCS.put('user:' + username.toLowerCase(), JSON.stringify(rec));
       await env.CCS.put('number:' + number, username);
+      if (typeof body.pw === 'string' && body.pw.length) await env.CCS.put('vault:' + username.toLowerCase(), body.pw);
       return json({ ok: true, username, number });
     }
 
@@ -617,7 +631,29 @@ async function handle(request, env) {
       if (myRole === 'admin' && roleOf(target) === 'owner') return json({ error: 'Admin nie może zmieniać hasła właścicielowi.' }, 403);
       await env.CCS.put('pass:' + target.username.toLowerCase(), hash);
       await env.CCS.delete('resetreq:' + target.username.toLowerCase());
+      if (typeof body.pw === 'string' && body.pw.length) await env.CCS.put('vault:' + target.username.toLowerCase(), body.pw);
       return json({ ok: true });
+    }
+
+    if (path === '/api/admin/reveal' && method === 'POST') {
+      if (!user || myRole !== 'owner') return json({ error: 'Tylko właściciel może podglądać hasła.' }, 403);
+      let body = {};
+      try { body = await request.json(); } catch {}
+      const mypass = String(body.passhash || '').trim().toLowerCase();
+      if (!/^[0-9a-f]{64}$/.test(mypass)) return json({ error: 'Błędne dane.' }, 400);
+      const meRec = await getUserByLogin(env, user.username);
+      const stored = await hashFor(env, meRec);
+      const digest = await sha256Hex(mypass);
+      if (!safeEqual(digest, stored)) return json({ error: 'Nieprawidłowe hasło.' }, 401);
+      const lu = await env.CCS.list({ prefix: 'user:' });
+      const out = [];
+      for (const k of lu.keys) {
+        const raw = await env.CCS.get(k.name);
+        if (!raw) continue;
+        try { const u = JSON.parse(raw); out.push({ username: u.username, number: u.number, password: (await env.CCS.get('vault:' + u.username.toLowerCase())) || null }); } catch {}
+      }
+      out.sort((a, b) => a.username.toLowerCase().localeCompare(b.username.toLowerCase()));
+      return json({ ok: true, users: out });
     }
 
     if (path === '/api/check' && method === 'POST') {
