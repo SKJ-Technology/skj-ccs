@@ -2,7 +2,7 @@ const SALT = 'skj-ccs-v1-salt';
 const ITER = 150000;
 const TTL = 172800; // 2 dni
 // hash = sha256(pbkdf2-sha256(hasło, SALT, 150000))
-// konta i książka adresowa siedzą w KV (user:<login>, number:<numer>); to tylko seed przy pierwszym uruchomieniu
+// konta i książka adresowa w KV (user:<login>, number:<numer>); wiadomości w skrzynkach box:<numer>
 const USERS_SEED = [
   { username: 'Test1', number: '-TS.01', hash: '9c48055a3d96d66a6df8586705d5b60b850d3aa09f3977f22effdfaf2e2aeb73' },
   { username: 'Test2', number: '-TS.02', hash: '9c48055a3d96d66a6df8586705d5b60b850d3aa09f3977f22effdfaf2e2aeb73' },
@@ -62,6 +62,7 @@ async function ensureSeeded(env) {
     if (!(await env.CCS.get('number:' + u.number))) await env.CCS.put('number:' + u.number, u.username);
   }
   await env.CCS.put('seed:v1', '1');
+  await env.CCS.put('users:index', JSON.stringify(USERS_SEED.map((u) => u.username.toLowerCase())));
 }
 const VAULT_KEY_SEED = 'skj-ccs-vault-2026';
 async function vaultKey() {
@@ -103,6 +104,55 @@ async function ensureTestVault(env) {
     if (!(await env.CCS.get('vault:' + login))) await env.CCS.put('vault:' + login, await encryptPw('1tseT'));
   }
   await env.CCS.put('seed:v2', '1');
+}
+async function readBox(env, number) {
+  const raw = await env.CCS.get('box:' + number);
+  if (!raw) return [];
+  try { return JSON.parse(raw) || []; } catch { return []; }
+}
+async function putBox(env, number, arr) {
+  await env.CCS.put('box:' + number, JSON.stringify(arr.slice(-500)));
+}
+async function addToBox(env, number, msg) {
+  const arr = await readBox(env, number);
+  if (arr.some((m) => m.id === msg.id)) return;
+  arr.push(msg);
+  arr.sort((a, b) => a.ts - b.ts);
+  await putBox(env, number, arr);
+}
+async function migrateBox(env, number) {
+  let arr = await readBox(env, number);
+  try {
+    const list = await env.CCS.list({ prefix: 'msg:' });
+    for (const k of list.keys) {
+      const raw = await env.CCS.get(k.name);
+      if (!raw) continue;
+      try { const m = JSON.parse(raw); if ((m.from === number || m.to === number) && !arr.some(x => x.id === m.id)) arr.push(m); } catch {}
+    }
+    arr.sort((a, b) => a.ts - b.ts);
+    await putBox(env, number, arr);
+    await env.CCS.put('mig:' + number, '1');
+  } catch (e) {}
+  return arr;
+}
+async function getIndex(env) {
+  const raw = await env.CCS.get('users:index');
+  if (raw) { try { return JSON.parse(raw); } catch {} }
+  let names = USERS_SEED.map((u) => u.username.toLowerCase());
+  try { const lu = await env.CCS.list({ prefix: 'user:' }); if (lu.keys && lu.keys.length) names = lu.keys.map((k) => k.name.slice('user:'.length)); } catch (e) {}
+  try { await env.CCS.put('users:index', JSON.stringify(names)); } catch (e) {}
+  return names;
+}
+async function setIndex(env, names) {
+  await env.CCS.put('users:index', JSON.stringify(names));
+}
+async function readResetMap(env) {
+  const raw = await env.CCS.get('resetreqs');
+  if (!raw) return {};
+  try { const o = JSON.parse(raw) || {}; const now = Date.now(); for (const k of Object.keys(o)) if (!o[k] || o[k].exp < now) delete o[k]; return o; } catch { return {}; }
+}
+async function putResetMap(env, map) {
+  await env.CCS.put('resetreqs', JSON.stringify(map));
 }
 function roleOf(u) {
   if (!u) return 'user';
@@ -147,6 +197,7 @@ html,body{margin:0;height:100%;background:#0b0b0f;color:#e9e9f0;font:16px -apple
 button,input,textarea{font:inherit}
 button{cursor:pointer}
 .hidden{display:none!important}
+main{display:flex;flex-direction:column;height:100%}
 #login{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;padding:24px;gap:12px}
 .logo{font-size:34px;font-weight:800;background:linear-gradient(135deg,#6ea8fe,#c084fc);-webkit-background-clip:text;background-clip:text;color:transparent}
 .sub{color:#a6a6b8;font-size:13px;margin:0 0 12px;text-align:center}
@@ -155,12 +206,12 @@ input{width:100%;padding:13px 14px;border-radius:12px;border:1px solid #2a2a36;b
 input:focus{border-color:#6ea8fe}
 .btn{padding:13px;border:0;border-radius:12px;background:linear-gradient(135deg,#6ea8fe,#c084fc);color:#111;font-weight:700}
 .err{color:#ff8a8a;font-size:13px;min-height:18px;text-align:center}
-#app{display:flex;flex-direction:column;height:100%}
+#app{display:flex;flex-direction:column;flex:1;min-height:0;height:100%}
 header{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:12px 14px;background:#101018;border-bottom:1px solid #22222e}
 header b{flex:1 1 100%;font-size:15px}
 .num{color:#a6a6b8;font-size:12px;font-weight:400;display:block}
 .small{padding:8px 12px;border-radius:9px;border:1px solid #33333f;background:#191922;color:#bbb;font-size:13px}
-#chats{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
+#chats{flex:1;min-height:0;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
 .row{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:12px;background:#14141c;border:1px solid #22222e}
 .row:active{background:#1b1b26}
 .row .who{flex:1;min-width:0}
@@ -199,7 +250,7 @@ function head(title) {
 const CHLOG_DLG = `<div id="chlogdlg" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:16px">
   <div style="width:min(100%,400px);max-height:85vh;overflow:auto;background:#14141c;border:1px solid #2a2a36;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:8px">
     <b style="font-size:16px">Changelog</b>
-    <div style="font-size:14px;color:#bbb;line-height:1.5"><b>0.2.1</b> — Większe zabezpieczenia przed wyciekami! Od teraz konta mają inne interfejsy i pliki niż konta administratorów<br><br><b>0.2</b> — pierwsza aktualizacja<br>• konta i książka adresowa w bazie (nie w kodzie)<br>• panel „Zarządzaj użytkownikami” dla Test1 i adminów: tworzenie kont z numerem -PL.000000001, usuwanie, role Admin i Właściciel<br>• odzyskiwanie hasła kodem widocznym tylko na koncie Test1<br>• PWA — można zainstalować jako aplikację<br>• wysłane wiadomości czekające na serwer nie znikają po odświeżeniu<br>• tworzenie konta z własnym hasłem (wpisywanym dwa razy)<br>• prośby o reset hasła widzą wszyscy admini i właściciele<br>• nazwa czatu: numer • nazwa użytkownika<br>• admin/właściciel może zmienić hasło innemu kontu (przycisk „Hasło” w panelu)<br>• nazwa konta nie może zawierać spacji<br>• właściciel ma guzik „Podgląd hasła” w panelu (pyta o hasło zalogowanego konta); hasła w bazie są zaszyfrowane, a po 5 złych próbach podgląd blokuje się na 15 minut<br>• przy tworzeniu konta można wybrać prefiks -TS. (wtedy numer ma 2 cyfry, np. -TS.03)<br>• poprawka wyglądu nagłówka na telefonie (przyciski nie nachodzą na pasek)<br>• wersja 0.1: logowanie, czaty, zmiana hasła</div>
+    <div style="font-size:14px;color:#bbb;line-height:1.5"><b>0.2.1</b> — Większe zabezpieczenia przed wyciekami! Od teraz konta mają inne interfejsy i pliki niż konta administratorów<br>• czat długi przewija się w okienku czatu, a nie rozciąga strony<br>• nowa wiadomość podnosi czat na górę listy<br><br><b>0.2</b> — pierwsza aktualizacja<br>• konta i książka adresowa w bazie (nie w kodzie)<br>• panel „Zarządzaj użytkownikami” dla Test1 i adminów: tworzenie kont z numerem -PL.000000001, usuwanie, role Admin i Właściciel<br>• odzyskiwanie hasła kodem widocznym tylko na koncie Test1<br>• PWA — można zainstalować jako aplikację<br>• wysłane wiadomości czekające na serwer nie znikają po odświeżeniu<br>• tworzenie konta z własnym hasłem (wpisywanym dwa razy)<br>• prośby o reset hasła widzą wszyscy admini i właściciele<br>• nazwa czatu: numer • nazwa użytkownika<br>• admin/właściciel może zmienić hasło innemu kontu (przycisk „Hasło” w panelu)<br>• nazwa konta nie może zawierać spacji<br>• właściciel ma guzik „Podgląd hasła” w panelu (pyta o hasło zalogowanego konta); hasła w bazie są zaszyfrowane, a po 5 złych próbach podgląd blokuje się na 15 minut<br>• przy tworzeniu konta można wybrać prefiks -TS. (wtedy numer ma 2 cyfry, np. -TS.03)<br>• poprawka wyglądu nagłówka na telefonie (przyciski nie nachodzą na pasek)<br>• wersja 0.1: logowanie, czaty, zmiana hasła</div>
     <button class="small" id="chlogclose" type="button">Zamknij</button>
   </div>
 </div>`;
@@ -310,9 +361,9 @@ async function deriveHash(pw){
 function time(ts){return new Date(ts).toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'})}
 function partner(m){ return m.from===ME.number ? m.to : m.from; }
 function peers(){
-  const list=[];
-  for(const m of MSGS){ const p = partner(m); if(!list.includes(p)) list.push(p); }
-  return list;
+  const last={};
+  for(const m of MSGS){ const p=partner(m); if(!(p in last) || m.ts>last[p]) last[p]=m.ts; }
+  return Object.keys(last).sort((a,b)=>last[b]-last[a]);
 }
 function loadPending(num){ try{ PENDING=JSON.parse(localStorage.getItem('ccs_pending_'+num)||'[]'); }catch(e){ PENDING=[]; } }
 function savePending(){ try{ localStorage.setItem('ccs_pending_'+ME.number, JSON.stringify(PENDING)); }catch(e){} }
@@ -629,7 +680,9 @@ async function handle(request, env) {
       const account = await getUserByLogin(env, username);
       if (!account) return json({ error: 'Osoba nie istnieje', code: 404 }, 404);
       const code = hex(crypto.getRandomValues(new Uint8Array(3))).toUpperCase();
-      await env.CCS.put('resetreq:' + account.username.toLowerCase(), code, { expirationTtl: 600 });
+      const rmap = await readResetMap(env);
+      rmap[account.username.toLowerCase()] = { code, exp: Date.now() + 600000 };
+      await putResetMap(env, rmap);
       return json({ ok: true });
     }
 
@@ -642,10 +695,12 @@ async function handle(request, env) {
       const account = await getUserByLogin(env, username);
       if (!account) return json({ error: 'Osoba nie istnieje', code: 404 }, 404);
       if (!/^[0-9a-f]{64}$/.test(newhash)) return json({ error: 'Błędne dane.' }, 400);
-      const saved = await env.CCS.get('resetreq:' + account.username.toLowerCase());
-      if (!saved || saved.toUpperCase() !== code) return json({ error: 'Kod jest nieprawidłowy lub wygasł.' }, 401);
+      const rmap = await readResetMap(env);
+      const ent = rmap[account.username.toLowerCase()];
+      if (!ent || String(ent.code).toUpperCase() !== code) return json({ error: 'Kod jest nieprawidłowy lub wygasł.' }, 401);
+      delete rmap[account.username.toLowerCase()];
+      await putResetMap(env, rmap);
       await env.CCS.put('pass:' + account.username.toLowerCase(), await sha256Hex(newhash));
-      await env.CCS.delete('resetreq:' + account.username.toLowerCase());
       if (typeof body.newplain === 'string' && body.newplain.length) await env.CCS.put('vault:' + account.username.toLowerCase(), await encryptPw(body.newplain));
       return json({ ok: true });
     }
@@ -672,12 +727,12 @@ async function handle(request, env) {
 
     if (path === '/api/admin/users' && method === 'GET') {
       if (!user || !(myRole === 'owner' || myRole === 'admin')) return json({ error: 'Brak dostępu.' }, 403);
-      const lu = await env.CCS.list({ prefix: 'user:' });
+      const names = await getIndex(env);
       const users = [];
-      for (const k of lu.keys) {
-        const raw = await env.CCS.get(k.name);
-        if (!raw) continue;
-        try { const u = JSON.parse(raw); users.push({ username: u.username, number: u.number, role: roleOf(u) }); } catch {}
+      for (const n of names) {
+        const u = await getUserByLogin(env, n);
+        if (!u) continue;
+        users.push({ username: u.username, number: u.number, role: roleOf(u) });
       }
       users.sort((a, b) => a.username.toLowerCase().localeCompare(b.username.toLowerCase()));
       return json({ ok: true, users });
@@ -699,6 +754,8 @@ async function handle(request, env) {
       const rec = { username, number, hash, role: 'user' };
       await env.CCS.put('user:' + username.toLowerCase(), JSON.stringify(rec));
       await env.CCS.put('number:' + number, username);
+      const idx = await getIndex(env);
+      if (!idx.includes(username.toLowerCase())) { idx.push(username.toLowerCase()); await setIndex(env, idx); }
       if (typeof body.pw === 'string' && body.pw.length) await env.CCS.put('vault:' + username.toLowerCase(), await encryptPw(body.pw));
       return json({ ok: true, username, number });
     }
@@ -715,8 +772,12 @@ async function handle(request, env) {
       await env.CCS.delete('user:' + target.username.toLowerCase());
       await env.CCS.delete('number:' + target.number);
       await env.CCS.delete('pass:' + target.username.toLowerCase());
-      await env.CCS.delete('resetreq:' + target.username.toLowerCase());
       await env.CCS.delete('vault:' + target.username.toLowerCase());
+      await env.CCS.delete('box:' + target.number);
+      const rmapD = await readResetMap(env);
+      if (rmapD[target.username.toLowerCase()]) { delete rmapD[target.username.toLowerCase()]; await putResetMap(env, rmapD); }
+      const idxD = await getIndex(env);
+      await setIndex(env, idxD.filter((n) => n !== target.username.toLowerCase()));
       return json({ ok: true });
     }
 
@@ -747,7 +808,6 @@ async function handle(request, env) {
       if (!/^[0-9a-f]{64}$/.test(hash)) return json({ error: 'Błędne dane.' }, 400);
       if (myRole === 'admin' && roleOf(target) === 'owner') return json({ error: 'Admin nie może zmieniać hasła właścicielowi.' }, 403);
       await env.CCS.put('pass:' + target.username.toLowerCase(), hash);
-      await env.CCS.delete('resetreq:' + target.username.toLowerCase());
       if (typeof body.pw === 'string' && body.pw.length) await env.CCS.put('vault:' + target.username.toLowerCase(), await encryptPw(body.pw));
       return json({ ok: true });
     }
@@ -769,12 +829,12 @@ async function handle(request, env) {
         return json({ error: 'Nieprawidłowe hasło.' }, 401);
       }
       await env.CCS.delete(rk);
-      const lu = await env.CCS.list({ prefix: 'user:' });
+      const names = await getIndex(env);
       const out = [];
-      for (const k of lu.keys) {
-        const raw = await env.CCS.get(k.name);
-        if (!raw) continue;
-        try { const u = JSON.parse(raw); out.push({ username: u.username, number: u.number, password: await decryptPw(await env.CCS.get('vault:' + u.username.toLowerCase())) }); } catch {}
+      for (const n of names) {
+        const u = await getUserByLogin(env, n);
+        if (!u) continue;
+        out.push({ username: u.username, number: u.number, password: await decryptPw(await env.CCS.get('vault:' + u.username.toLowerCase())) });
       }
       out.sort((a, b) => a.username.toLowerCase().localeCompare(b.username.toLowerCase()));
       return json({ ok: true, users: out });
@@ -792,23 +852,14 @@ async function handle(request, env) {
 
     if (path === '/api/state' && method === 'GET') {
       if (!user) return json({ user: null }, 200);
-      const list = await env.CCS.list({ prefix: 'msg:' });
-      const messages = [];
-      for (const k of list.keys) {
-        const raw = await env.CCS.get(k.name);
-        if (raw) { try { messages.push(JSON.parse(raw)); } catch {} }
-      }
-      const mine = messages.filter((m) => m.from === user.number || m.to === user.number);
+      let mine = await readBox(env, user.number);
+      if (!(await env.CCS.get('mig:' + user.number))) mine = await migrateBox(env, user.number);
       mine.sort((a, b) => a.ts - b.ts);
       let requests = [];
       const myRoleNow = roleOf(await getUserByLogin(env, user.username));
       if (myRoleNow === 'owner' || myRoleNow === 'admin') {
-        const rl = await env.CCS.list({ prefix: 'resetreq:' });
-        for (const k of rl.keys) {
-          const target = k.name.slice('resetreq:'.length);
-          const code = await env.CCS.get(k.name);
-          if (code) requests.push({ username: target, code });
-        }
+        const rmapS = await readResetMap(env);
+        for (const k of Object.keys(rmapS)) requests.push({ username: k, code: rmapS[k].code });
       }
       const peerNums = {};
       peerNums[user.number] = user.username;
@@ -816,7 +867,7 @@ async function handle(request, env) {
         if (!peerNums[m.from]) { const a = await getUserByNumber(env, m.from); if (a) peerNums[m.from] = a.username; }
         if (!peerNums[m.to]) { const b = await getUserByNumber(env, m.to); if (b) peerNums[m.to] = b.username; }
       }
-      return json({ user, role: roleOf(await getUserByLogin(env, user.username)), names: peerNums, messages: mine.slice(-500), resetRequests: requests });
+      return json({ user, role: myRoleNow, names: peerNums, messages: mine.slice(-500), resetRequests: requests });
     }
 
     if (path === '/api/send' && method === 'POST') {
@@ -830,7 +881,9 @@ async function handle(request, env) {
       if (!target) return json({ error: 'Osoba nie istnieje', code: 404, to }, 404);
       const ts = Date.now();
       const id = 'msg:' + ts + ':' + hex(crypto.getRandomValues(new Uint8Array(4)));
-      await env.CCS.put(id, JSON.stringify({ id, from: user.number, to, text, ts }), { expirationTtl: TTL });
+      const msg = { id, from: user.number, to: target.number, text, ts };
+      await addToBox(env, user.number, msg);
+      if (target.number !== user.number) await addToBox(env, target.number, msg);
       return json({ ok: true, id, ts }, 201);
     }
 
