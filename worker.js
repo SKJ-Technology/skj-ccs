@@ -141,13 +141,17 @@ header b{flex:1;font-size:15px}
     <b style="font-size:16px">Odzyskiwanie dostępu</b>
     <div id="recmsg" style="font-size:14px;color:#bbb"></div>
     <div id="reccode" style="font-size:30px;font-weight:800;letter-spacing:4px;color:#c084fc"></div>
+    <input id="recnew" type="password" autocomplete="new-password" placeholder="Nowe hasło (min. 5 znaków)">
+    <input id="recnew2" type="password" autocomplete="new-password" placeholder="Powtórz nowe hasło">
+    <button class="btn" id="recok" type="button">Ustaw nowe hasło</button>
     <button class="small" id="reccancel" type="button">Zamknij</button>
+    <div class="err" id="recerr"></div>
   </div>
 </div>
 <div id="made">Made with Pally</div>
 <script>
 const $=s=>document.querySelector(s);
-let ME=null, PEER=null, MSGS=[], PENDING=[];
+let ME=null, PEER=null, MSGS=[], PENDING=[], RECUSER=null;
 function loadPending(){ try{ PENDING=JSON.parse(localStorage.getItem('ccs_pending_'+ME.number)||'[]'); }catch(e){ PENDING=[]; } }
 function savePending(){ try{ localStorage.setItem('ccs_pending_'+ME.number, JSON.stringify(PENDING)); }catch(e){} }
 function esc(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
@@ -234,7 +238,19 @@ $('#forgot').addEventListener('click',async()=>{
   if(!ok){ $('#lerr').textContent=status===404?'Osoba nie istnieje':'Nie udało się odzyskać hasła.'; return; }
   $('#recmsg').textContent='Kod dla konta '+d.username+':';
   $('#reccode').textContent=d.code;
+  RECUSER=d.username; $('#recnew').value=''; $('#recnew2').value=''; $('#recerr').textContent='';
   $('#recdlg').classList.remove('hidden');
+});
+$('#recok').addEventListener('click',async()=>{
+  $('#recerr').textContent='';
+  const newpw=$('#recnew').value;
+  if(newpw.length<5){ $('#recerr').textContent='Nowe hasło musi mieć więcej niż 4 znaki.'; return; }
+  if(newpw!==$('#recnew2').value){ $('#recerr').textContent='Nowe hasła się różnią.'; return; }
+  const newhash=await deriveHash(newpw);
+  const {ok,d}=await api('/api/reset',{method:'POST',body:JSON.stringify({username:RECUSER,code:$('#reccode').textContent,newhash})});
+  if(!ok){ $('#recerr').textContent=d.error||'Nie udało się ustawić hasła.'; return; }
+  $('#recdlg').classList.add('hidden');
+  $('#lerr').textContent='Hasło zmienione — zaloguj się nowym.';
 });
 $('#reccancel').addEventListener('click',()=>$('#recdlg').classList.add('hidden'));
 $('#back').addEventListener('click',backToList);
@@ -310,6 +326,22 @@ async function handle(request, env) {
       const code = hex(crypto.getRandomValues(new Uint8Array(3))).toUpperCase();
       await env.CCS.put('recover:' + account.username.toLowerCase(), code, { expirationTtl: 3600 });
       return json({ ok: true, username: account.username, code });
+    }
+
+    if (path === '/api/reset' && method === 'POST') {
+      let body = {};
+      try { body = await request.json(); } catch {}
+      const username = String(body.username || '').trim();
+      const code = String(body.code || '').trim().toUpperCase();
+      const newhash = String(body.newhash || '').trim().toLowerCase();
+      const account = USERS.find((u) => u.username.toLowerCase() === username.toLowerCase());
+      if (!account) return json({ error: 'Osoba nie istnieje', code: 404 }, 404);
+      if (!/^[0-9a-f]{64}$/.test(newhash)) return json({ error: 'Błędne dane.' }, 400);
+      const saved = await env.CCS.get('recover:' + account.username.toLowerCase());
+      if (!saved || saved.toUpperCase() !== code) return json({ error: 'Kod jest nieprawidłowy lub wygasł.' }, 401);
+      await env.CCS.put('pass:' + account.username.toLowerCase(), newhash);
+      await env.CCS.delete('recover:' + account.username.toLowerCase());
+      return json({ ok: true });
     }
 
     if (path === '/api/password' && method === 'POST') {
