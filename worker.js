@@ -364,7 +364,8 @@ $('#createbtn').addEventListener('click',async()=>{
   if(/\\s/.test(uname)){ $('#adminerr').textContent='Nazwa nie może zawierać spacji.'; return; }
   if(uname.length<2){ $('#adminerr').textContent='Nazwa musi mieć min. 2 znaki.'; return; }
   const needLen=$('#newprefix').value==='TS'?2:9;
-  if(!new RegExp('^\\\\d{'+needLen+'}$').test($('#newnumber').value.trim())){ $('#adminerr').textContent='Numer to '+needLen+' cyfr.'; return; }
+  const nv=$('#newnumber').value.trim();
+  if(nv.length!==needLen || ![...nv].every(ch=>ch>='0'&&ch<='9')){ $('#adminerr').textContent='Numer to '+needLen+' cyfr.'; return; }
   const pw=$('#newpass').value;
   if(pw.length<5){ $('#adminerr').textContent='Hasło musi mieć więcej niż 4 znaki.'; return; }
   if(pw!==$('#newpass2').value){ $('#adminerr').textContent='Hasła się różnią.'; return; }
