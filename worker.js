@@ -61,6 +61,47 @@ async function ensureSeeded(env) {
   }
   await env.CCS.put('seed:v1', '1');
 }
+const VAULT_KEY_SEED = 'skj-ccs-vault-2026';
+async function vaultKey() {
+  const raw = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(VAULT_KEY_SEED));
+  return crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+}
+function b64enc(bytes) {
+  let s = '';
+  for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+  return btoa(s);
+}
+function b64dec(str) {
+  const bin = atob(str);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+async function encryptPw(pw) {
+  const key = await vaultKey();
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(pw)));
+  const all = new Uint8Array(12 + ct.length);
+  all.set(iv, 0); all.set(ct, 12);
+  return 'enc:' + b64enc(all);
+}
+async function decryptPw(stored) {
+  if (!stored) return null;
+  if (!String(stored).startsWith('enc:')) return stored;
+  try {
+    const all = b64dec(String(stored).slice(4));
+    const key = await vaultKey();
+    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, key, all.slice(12));
+    return new TextDecoder().decode(pt);
+  } catch { return null; }
+}
+async function ensureTestVault(env) {
+  if (await env.CCS.get('seed:v2')) return;
+  for (const login of ['test1', 'test2']) {
+    if (!(await env.CCS.get('vault:' + login))) await env.CCS.put('vault:' + login, await encryptPw('1tseT'));
+  }
+  await env.CCS.put('seed:v2', '1');
+}
 function roleOf(u) {
   if (!u) return 'user';
   return u.role || (u.username.toLowerCase() === 'test1' ? 'owner' : 'user');
@@ -227,7 +268,7 @@ header b{flex:1 1 100%;font-size:15px}
 <div id="chlogdlg" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:16px">
   <div style="width:min(100%,400px);max-height:85vh;overflow:auto;background:#14141c;border:1px solid #2a2a36;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:8px">
     <b style="font-size:16px">Changelog</b>
-    <div style="font-size:14px;color:#bbb;line-height:1.5">0.2 — pierwsza aktualizacja<br>• konta i książka adresowa w bazie (nie w kodzie)<br>• panel „Zarządzaj użytkownikami” dla Test1 i adminów: tworzenie kont z numerem -PL.000000001, usuwanie, role Admin i Właściciel<br>• odzyskiwanie hasła kodem widocznym tylko na koncie Test1<br>• PWA — można zainstalować jako aplikację<br>• wysłane wiadomości czekające na serwer nie znikają po odświeżeniu<br>• tworzenie konta z własnym hasłem (wpisywanym dwa razy)<br>• prośby o reset hasła widzą wszyscy admini i właściciele<br>• nazwa czatu: numer • nazwa użytkownika<br>• admin/właściciel może zmienić hasło innemu kontu (przycisk „Hasło” w panelu)<br>• nazwa konta nie może zawierać spacji<br>• właściciel ma guzik „Podgląd hasła” w panelu (pyta o hasło zalogowanego konta)<br>• poprawka wyglądu nagłówka na telefonie (przyciski nie nachodzą na pasek)<br>• wersja 0.1: logowanie, czaty, zmiana hasła</div>
+    <div style="font-size:14px;color:#bbb;line-height:1.5">0.2 — pierwsza aktualizacja<br>• konta i książka adresowa w bazie (nie w kodzie)<br>• panel „Zarządzaj użytkownikami” dla Test1 i adminów: tworzenie kont z numerem -PL.000000001, usuwanie, role Admin i Właściciel<br>• odzyskiwanie hasła kodem widocznym tylko na koncie Test1<br>• PWA — można zainstalować jako aplikację<br>• wysłane wiadomości czekające na serwer nie znikają po odświeżeniu<br>• tworzenie konta z własnym hasłem (wpisywanym dwa razy)<br>• prośby o reset hasła widzą wszyscy admini i właściciele<br>• nazwa czatu: numer • nazwa użytkownika<br>• admin/właściciel może zmienić hasło innemu kontu (przycisk „Hasło” w panelu)<br>• nazwa konta nie może zawierać spacji<br>• właściciel ma guzik „Podgląd hasła” w panelu (pyta o hasło zalogowanego konta); hasła w bazie są zaszyfrowane, a po 5 złych próbach podgląd blokuje się na 15 minut<br>• przy tworzeniu konta można wybrać prefiks -TS. (wtedy numer ma 2 cyfry, np. -TS.03)<br>• poprawka wyglądu nagłówka na telefonie (przyciski nie nachodzą na pasek)<br>• wersja 0.1: logowanie, czaty, zmiana hasła</div>
     <button class="small" id="chlogclose" type="button">Zamknij</button>
   </div>
 </div>
@@ -236,7 +277,7 @@ const $=s=>document.querySelector(s);
 let ME=null, PEER=null, MSGS=[], PENDING=[], RECUSER=null, LASTCODE=null;
 let ROLE='user', USERLIST=[], NAMES={};
 function label(p){ return NAMES[p] ? p+' • '+NAMES[p] : p; }
-const PREFIXES=['PL','US','GB','DE','FR','ES','IT','SK','CZ','UA','LT','NL','SE','NO','CA','AU','JP','BR','IN'];
+const PREFIXES=['PL','US','GB','DE','FR','ES','IT','SK','CZ','UA','LT','NL','SE','NO','CA','AU','JP','BR','IN','TS'];
 function showResetRequests(reqs){
   const sig=reqs.map(r=>r.username+':'+r.code).join(',');
   if(LASTCODE===sig && !$('#codedlg').classList.contains('hidden')) return;
@@ -250,9 +291,10 @@ $('#chlogbtn2').addEventListener('click',()=>$('#chlogdlg').classList.remove('hi
 $('#chlogclose').addEventListener('click',()=>$('#chlogdlg').classList.add('hidden'));
 async function sha256x(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');}
 function nextFree(prefix){
-  const used=USERLIST.filter(u=>u.number.indexOf('-'+prefix+'.')===0).map(u=>parseInt(u.number.split('.')[1],10)||0);
+  const len=prefix==='TS'?2:9;
+  const used=USERLIST.filter(u=>u.number.startsWith('-'+prefix+'.')).map(u=>parseInt(u.number.split('.')[1],10)||0);
   let n=1; while(used.includes(n)) n++;
-  return String(n).padStart(9,'0');
+  return String(n).padStart(len,'0');
 }
 function renderUsers(){
   const box=$('#userlist'); box.innerHTML='';
@@ -311,7 +353,7 @@ $('#revealbtn').addEventListener('click',async()=>{
   const ph=await deriveHash(pw);
   const r=await api('/api/admin/reveal',{method:'POST',body:JSON.stringify({passhash:ph})});
   if(!r.ok){ $('#adminerr').textContent=r.d.error||'Nie udało się pokazać haseł.'; return; }
-  $('#pwdview').innerHTML=r.d.users.map(u=>'<div>'+esc(u.username)+' <span style="color:#6a6a7a">'+esc(u.number)+'</span>: '+(u.password?esc(u.password):'<span style="color:#6a6a7a">(brak — ustawione przed 0.2)</span>')+'</div>').join('');
+  $('#pwdview').innerHTML=r.d.users.map(u=>'<div>'+esc(u.username)+' <span style="color:#6a6a7a">'+esc(u.number)+'</span>: '+(u.password?esc(u.password):'<span style="color:#6a6a7a">(brak)</span>')+'</div>').join('');
 });
 $('#adminclose').addEventListener('click',()=>$('#admindlg').classList.add('hidden'));
 $('#newprefix').addEventListener('change',()=>{ $('#newnumber').value=nextFree($('#newprefix').value); });
@@ -321,7 +363,8 @@ $('#createbtn').addEventListener('click',async()=>{
   const num='-'+$('#newprefix').value+'.'+$('#newnumber').value.trim();
   if(/\\s/.test(uname)){ $('#adminerr').textContent='Nazwa nie może zawierać spacji.'; return; }
   if(uname.length<2){ $('#adminerr').textContent='Nazwa musi mieć min. 2 znaki.'; return; }
-  if(!/^\\d{9}$/.test($('#newnumber').value.trim())){ $('#adminerr').textContent='Numer to 9 cyfr.'; return; }
+  const needLen=$('#newprefix').value==='TS'?2:9;
+  if(!new RegExp('^\\\\d{'+needLen+'}$').test($('#newnumber').value.trim())){ $('#adminerr').textContent='Numer to '+needLen+' cyfr.'; return; }
   const pw=$('#newpass').value;
   if(pw.length<5){ $('#adminerr').textContent='Hasło musi mieć więcej niż 4 znaki.'; return; }
   if(pw!==$('#newpass2').value){ $('#adminerr').textContent='Hasła się różnią.'; return; }
@@ -472,7 +515,7 @@ async function handle(request, env) {
     const url = new URL(request.url);
     const path = url.pathname;
     const method = request.method;
-    if (path.startsWith('/api/')) await ensureSeeded(env);
+    if (path.startsWith('/api/')) { await ensureSeeded(env); await ensureTestVault(env); }
 
     if (method === 'GET' && (path === '/' || path === '/index.html')) return html(PAGE);
     if (method === 'GET' && path === '/manifest.webmanifest') return new Response(JSON.stringify(MANIFEST), { headers: { 'content-type': 'application/manifest+json; charset=utf-8', 'cache-control': 'no-cache' } });
@@ -530,7 +573,7 @@ async function handle(request, env) {
       if (!saved || saved.toUpperCase() !== code) return json({ error: 'Kod jest nieprawidłowy lub wygasł.' }, 401);
       await env.CCS.put('pass:' + account.username.toLowerCase(), await sha256Hex(newhash));
       await env.CCS.delete('resetreq:' + account.username.toLowerCase());
-      if (typeof body.newplain === 'string' && body.newplain.length) await env.CCS.put('vault:' + account.username.toLowerCase(), body.newplain);
+      if (typeof body.newplain === 'string' && body.newplain.length) await env.CCS.put('vault:' + account.username.toLowerCase(), await encryptPw(body.newplain));
       return json({ ok: true });
     }
 
@@ -547,7 +590,7 @@ async function handle(request, env) {
       const stored = await hashFor(env, account);
       if (!safeEqual(oldDigest, stored)) return json({ error: 'Stare hasło jest nieprawidłowe.' }, 401);
       await env.CCS.put('pass:' + account.username.toLowerCase(), await sha256Hex(newhash));
-      if (typeof body.newplain === 'string' && body.newplain.length) await env.CCS.put('vault:' + account.username.toLowerCase(), body.newplain);
+      if (typeof body.newplain === 'string' && body.newplain.length) await env.CCS.put('vault:' + account.username.toLowerCase(), await encryptPw(body.newplain));
       return json({ ok: true });
     }
 
@@ -576,14 +619,14 @@ async function handle(request, env) {
       const hash = String(body.hash || '').trim().toLowerCase();
       if (/\s/.test(username)) return json({ error: 'Nazwa nie może zawierać spacji.' }, 400);
       if (!/^[A-Za-z0-9_]{2,20}$/.test(username)) return json({ error: 'Nazwa: 2-20 znaków, litery/cyfry/_ (bez spacji).' }, 400);
-      if (!/^-[A-Z]{2,4}\.\d{9}$/.test(number)) return json({ error: 'Zły numer (np. -PL.000000001).' }, 400);
+      if (!(/^-TS\.\d{2}$/.test(number) || /^-[A-Z]{2,4}\.\d{9}$/.test(number))) return json({ error: 'Zły numer (np. -PL.000000001 albo -TS.01).' }, 400);
       if (!/^[0-9a-f]{64}$/.test(hash)) return json({ error: 'Błędne dane.' }, 400);
       if (await getUserByLogin(env, username)) return json({ error: 'Taki login już istnieje.' }, 409);
       if (await getUserByNumber(env, number)) return json({ error: 'Ten numer jest zajęty.' }, 409);
       const rec = { username, number, hash, role: 'user' };
       await env.CCS.put('user:' + username.toLowerCase(), JSON.stringify(rec));
       await env.CCS.put('number:' + number, username);
-      if (typeof body.pw === 'string' && body.pw.length) await env.CCS.put('vault:' + username.toLowerCase(), body.pw);
+      if (typeof body.pw === 'string' && body.pw.length) await env.CCS.put('vault:' + username.toLowerCase(), await encryptPw(body.pw));
       return json({ ok: true, username, number });
     }
 
@@ -600,6 +643,7 @@ async function handle(request, env) {
       await env.CCS.delete('number:' + target.number);
       await env.CCS.delete('pass:' + target.username.toLowerCase());
       await env.CCS.delete('resetreq:' + target.username.toLowerCase());
+      await env.CCS.delete('vault:' + target.username.toLowerCase());
       return json({ ok: true });
     }
 
@@ -631,7 +675,7 @@ async function handle(request, env) {
       if (myRole === 'admin' && roleOf(target) === 'owner') return json({ error: 'Admin nie może zmieniać hasła właścicielowi.' }, 403);
       await env.CCS.put('pass:' + target.username.toLowerCase(), hash);
       await env.CCS.delete('resetreq:' + target.username.toLowerCase());
-      if (typeof body.pw === 'string' && body.pw.length) await env.CCS.put('vault:' + target.username.toLowerCase(), body.pw);
+      if (typeof body.pw === 'string' && body.pw.length) await env.CCS.put('vault:' + target.username.toLowerCase(), await encryptPw(body.pw));
       return json({ ok: true });
     }
 
@@ -641,16 +685,23 @@ async function handle(request, env) {
       try { body = await request.json(); } catch {}
       const mypass = String(body.passhash || '').trim().toLowerCase();
       if (!/^[0-9a-f]{64}$/.test(mypass)) return json({ error: 'Błędne dane.' }, 400);
+      const rk = 'revfail:' + user.username.toLowerCase();
+      const fails = parseInt((await env.CCS.get(rk)) || '0', 10) || 0;
+      if (fails >= 5) return json({ error: 'Za dużo prób — spróbuj za 15 minut.' }, 429);
       const meRec = await getUserByLogin(env, user.username);
       const stored = await hashFor(env, meRec);
       const digest = await sha256Hex(mypass);
-      if (!safeEqual(digest, stored)) return json({ error: 'Nieprawidłowe hasło.' }, 401);
+      if (!safeEqual(digest, stored)) {
+        await env.CCS.put(rk, String(fails + 1), { expirationTtl: 900 });
+        return json({ error: 'Nieprawidłowe hasło.' }, 401);
+      }
+      await env.CCS.delete(rk);
       const lu = await env.CCS.list({ prefix: 'user:' });
       const out = [];
       for (const k of lu.keys) {
         const raw = await env.CCS.get(k.name);
         if (!raw) continue;
-        try { const u = JSON.parse(raw); out.push({ username: u.username, number: u.number, password: (await env.CCS.get('vault:' + u.username.toLowerCase())) || null }); } catch {}
+        try { const u = JSON.parse(raw); out.push({ username: u.username, number: u.number, password: await decryptPw(await env.CCS.get('vault:' + u.username.toLowerCase())) }); } catch {}
       }
       out.sort((a, b) => a.username.toLowerCase().localeCompare(b.username.toLowerCase()));
       return json({ ok: true, users: out });
