@@ -136,7 +136,7 @@ function png(b64) {
   return new Response(bytes, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } });
 }
 function html(body) {
-  return new Response(body, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+  return new Response(body, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; frame-ancestors 'none'" } });
 }
 
 const PAGE = `<!DOCTYPE html>
@@ -161,7 +161,7 @@ button{cursor:pointer}
 .hidden{display:none!important}
 #login{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;padding:24px;gap:12px}
 .logo{font-size:34px;font-weight:800;background:linear-gradient(135deg,#6ea8fe,#c084fc);-webkit-background-clip:text;background-clip:text;color:transparent}
-.sub{color:#8a8a99;font-size:13px;margin:0 0 12px;text-align:center}
+.sub{color:#a6a6b8;font-size:13px;margin:0 0 12px;text-align:center}
 form.card{width:min(100%,360px);display:flex;flex-direction:column;gap:10px}
 input{width:100%;padding:13px 14px;border-radius:12px;border:1px solid #2a2a36;background:#14141c;color:#eee;outline:none;font-size:16px}
 input:focus{border-color:#6ea8fe}
@@ -170,14 +170,14 @@ input:focus{border-color:#6ea8fe}
 #app{display:flex;flex-direction:column;height:100%}
 header{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:12px 14px;background:#101018;border-bottom:1px solid #22222e}
 header b{flex:1 1 100%;font-size:15px}
-.num{color:#8a8a99;font-size:12px;font-weight:400;display:block}
+.num{color:#a6a6b8;font-size:12px;font-weight:400;display:block}
 .small{padding:8px 12px;border-radius:9px;border:1px solid #33333f;background:#191922;color:#bbb;font-size:13px}
 #chats{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
 .row{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:12px;background:#14141c;border:1px solid #22222e}
 .row:active{background:#1b1b26}
 .row .who{flex:1;min-width:0}
 .row .who b{display:block;font-size:15px}
-.row .who span{display:block;color:#8a8a99;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .who span{display:block;color:#a6a6b8;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .newbar{display:flex;gap:8px;padding:10px 12px;border-top:1px solid #22222e;background:#101018}
 .newbar input{flex:1}
 #chatview{display:flex;flex-direction:column;flex:1;min-height:0}
@@ -191,6 +191,7 @@ header b{flex:1 1 100%;font-size:15px}
 #send{width:52px;flex:0 0 auto;border:0;border-radius:12px;background:linear-gradient(135deg,#6ea8fe,#c084fc);color:#111;font-weight:800}
 #note{font-size:12px;color:#ff8a8a;padding:0 14px 8px;text-align:center;min-height:16px}
 </style></head><body>
+<main>
 <div id="login">
   <div class="logo">SKJ CCS</div>
   <p class="sub">Cheap Communication Service · wersja 0.2</p>
@@ -198,8 +199,8 @@ header b{flex:1 1 100%;font-size:15px}
     <input id="u" autocomplete="username" placeholder="Login" value="">
     <input id="p" type="password" autocomplete="current-password" placeholder="Hasło">
     <button class="btn" type="submit">Zaloguj</button>
-    <button class="small" id="forgot" type="button" style="background:none;border:0;color:#8a8a99">Zapomniałem hasła 😭😭😭</button>
-    <button class="small" id="chlogbtn" type="button" style="background:none;border:0;color:#6a6a7a">Changelog</button>
+    <button class="small" id="forgot" type="button" style="background:none;border:0;color:#b4b4c4">Zapomniałem hasła 😭😭😭</button>
+    <button class="small" id="chlogbtn" type="button" style="background:none;border:0;color:#b4b4c4">Changelog</button>
     <div class="err" id="lerr"></div>
   </form>
 </div>
@@ -224,6 +225,7 @@ header b{flex:1 1 100%;font-size:15px}
     </div>
   </div>
 </div>
+</main>
 <div id="pwddlg" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:20px">
   <div style="width:min(100%,360px);background:#14141c;border:1px solid #2a2a36;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:10px">
     <b style="font-size:16px">Zmień hasło</b>
@@ -310,7 +312,7 @@ function renderUsers(){
   for(const u of USERLIST){
     const row=document.createElement('div'); row.style.cssText='display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;background:#191922;border:1px solid #22222e';
     const left=document.createElement('div'); left.style.cssText='flex:1;min-width:0';
-    left.innerHTML='<div style="font-size:15px">'+esc(u.username)+'</div><div style="font-size:11px;color:#6a6a7a">'+esc(u.number)+'</div>';
+    left.innerHTML='<div style="font-size:15px">'+esc(u.username)+'</div><div style="font-size:11px;color:#9a9aac">'+esc(u.number)+'</div>';
     row.appendChild(left);
     const adm=document.createElement('label'); adm.style.cssText='font-size:12px;color:#bbb;display:flex;gap:4px;align-items:center';
     adm.innerHTML='<input type="checkbox" '+(u.role==='admin'?'checked':'')+'> Admin';
@@ -362,7 +364,7 @@ $('#revealbtn').addEventListener('click',async()=>{
   const ph=await deriveHash(pw);
   const r=await api('/api/admin/reveal',{method:'POST',body:JSON.stringify({passhash:ph})});
   if(!r.ok){ $('#adminerr').textContent=r.d.error||'Nie udało się pokazać haseł.'; return; }
-  $('#pwdview').innerHTML=r.d.users.map(u=>'<div>'+esc(u.username)+' <span style="color:#6a6a7a">'+esc(u.number)+'</span>: '+(u.password?esc(u.password):'<span style="color:#6a6a7a">(brak)</span>')+'</div>').join('');
+  $('#pwdview').innerHTML=r.d.users.map(u=>'<div>'+esc(u.username)+' <span style="color:#9a9aac">'+esc(u.number)+'</span>: '+(u.password?esc(u.password):'<span style="color:#6a6a7a">(brak)</span>')+'</div>').join('');
 });
 $('#adminclose').addEventListener('click',()=>$('#admindlg').classList.add('hidden'));
 $('#newprefix').addEventListener('change',()=>{ $('#newnumber').value=nextFree($('#newprefix').value); });
@@ -401,11 +403,11 @@ function renderList(){
   for(const p of ps){
     const last=[...MSGS].reverse().find(m=>partner(m)===p);
     const row=document.createElement('div'); row.className='row';
-    row.innerHTML='<div class="who"><b>'+esc(label(p))+'</b><span>'+esc(last?last.text:'')+'</span></div><span style="color:#6a6a7a;font-size:11px">'+(last?time(last.ts):'')+'</span>';
+    row.innerHTML='<div class="who"><b>'+esc(label(p))+'</b><span>'+esc(last?last.text:'')+'</span></div><span style="color:#9a9aac;font-size:11px">'+(last?time(last.ts):'')+'</span>';
     row.addEventListener('click',()=>openChat(p));
     box.appendChild(row);
   }
-  if(!ps.length) box.innerHTML='<p style="color:#8a8a99;font-size:13px;text-align:center;margin:16px 0">Brak czatów. Wpisz numer i zrób nowy czat.</p>';
+  if(!ps.length) box.innerHTML='<p style="color:#a6a6b8;font-size:13px;text-align:center;margin:16px 0">Brak czatów. Wpisz numer i zrób nowy czat.</p>';
 }
 function renderChat(){
   const m=$('#msgs'); m.innerHTML='';
@@ -422,7 +424,7 @@ function openChat(p){ PEER=p; $('#peer').textContent=label(p); $('#chatview').cl
 function backToList(){ PEER=null; $('#chatview').classList.add('hidden'); $('#chats').classList.remove('hidden'); renderList(); }
 async function refresh(){
   const {ok,d}=await api('/api/state');
-  if(!ok){showLogin();return;}
+  if(!ok || !d.user){showLogin();return;}
   if(!ME || ME.number!==d.user.number) loadPending(d.user.number);
   ME=d.user; MSGS=(d.messages||[]).slice(); NAMES=d.names||{};
   if(PEER) $('#peer').textContent=label(PEER);
@@ -509,7 +511,7 @@ async function send(){
 $('#send').addEventListener('click',send);
 $('#text').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();send();}});
 for(const p of PREFIXES){ const o=document.createElement('option'); o.value=p; o.textContent='-'+p+'.'; $('#newprefix').appendChild(o); }
-api('/api/state').then(r=>{if(r.ok)showApp();});
+api('/api/state').then(r=>{if(r.ok && r.d && r.d.user)showApp();});
 setInterval(()=>{ if(ME && !document.hidden) refresh(); }, 3000);
 if('serviceWorker' in navigator){ navigator.serviceWorker.register('/sw.js').catch(()=>{}); }
 </script></body></html>`;
@@ -730,7 +732,7 @@ async function handle(request, env) {
     }
 
     if (path === '/api/state' && method === 'GET') {
-      if (!user) return json({ error: 'Nie zalogowano.' }, 401);
+      if (!user) return json({ user: null }, 200);
       const list = await env.CCS.list({ prefix: 'msg:' });
       const messages = [];
       for (const k of list.keys) {
