@@ -125,7 +125,6 @@ async function ensureSeeded(env) {
   await env.CCS.put('seed:v1', '1');
   await env.CCS.put('users:index', JSON.stringify(USERS_SEED.map((u) => u.username.toLowerCase())));
 }
-const VAULT_KEY_LEGACY = 'skj-ccs-vault-2026';
 async function vaultKeyFrom(seed) {
   const raw = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(seed));
   return crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
@@ -153,7 +152,7 @@ async function encryptPw(env, pw) {
   all.set(iv, 0); all.set(ct, 12);
   return 'enc:' + b64enc(all);
 }
-async function decryptPw(env, stored, login) {
+async function decryptPw(env, stored) {
   if (!stored) return null;
   if (!String(stored).startsWith('enc:')) return stored;
   try {
@@ -161,16 +160,6 @@ async function decryptPw(env, stored, login) {
     const key = await vaultKey(env);
     const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, key, all.slice(12));
     return new TextDecoder().decode(pt);
-  } catch {}
-  try {
-    const all = b64dec(String(stored).slice(4));
-    const oldKey = await vaultKeyFrom(VAULT_KEY_LEGACY);
-    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, oldKey, all.slice(12));
-    const plain = new TextDecoder().decode(pt);
-    if (login) {
-      try { await env.CCS.put('vault:' + String(login).toLowerCase(), await encryptPw(env, plain)); } catch {}
-    }
-    return plain;
   } catch { return null; }
 }
 async function ensureTestVault(env) {
@@ -1119,46 +1108,6 @@ async function handle(request, env) {
       return json({ ok: true });
     }
 
-    if (path === '/api/admin/vault-rekey' && method === 'POST') {
-      if (!user || myRole !== 'owner') return json({ error: 'Brak dostępu.' }, 403);
-      if (!env.VAULT_KEY) return json({ error: 'Brak sekretu VAULT_KEY.' }, 500);
-      const newKey = await vaultKey(env);
-      const oldKey = await vaultKeyFrom(VAULT_KEY_LEGACY);
-      const keyNames = new Set();
-      for (const n of await getIndex(env)) keyNames.add('vault:' + String(n).toLowerCase());
-      try {
-        let cursor;
-        do {
-          const page = await env.CCS.list({ prefix: 'vault:', cursor });
-          for (const k of (page.keys || [])) keyNames.add(k.name);
-          cursor = page.list_complete ? undefined : page.cursor;
-        } while (cursor);
-      } catch {}
-      let converted = 0, already = 0, failed = 0, missing = 0;
-      for (const keyName of keyNames) {
-        const stored = await env.CCS.get(keyName);
-        if (!stored) { missing++; continue; }
-        if (!String(stored).startsWith('enc:')) { already++; continue; }
-        let okNew = false;
-        try {
-          const all = b64dec(String(stored).slice(4));
-          await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, newKey, all.slice(12));
-          okNew = true;
-        } catch { okNew = false; }
-        if (okNew) { already++; continue; }
-        let oldPt = null;
-        try {
-          const all = b64dec(String(stored).slice(4));
-          const buf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, oldKey, all.slice(12));
-          oldPt = new TextDecoder().decode(buf);
-        } catch { oldPt = null; }
-        if (oldPt === null) { failed++; continue; }
-        await env.CCS.put(keyName, await encryptPw(env, oldPt));
-        converted++;
-      }
-      return json({ ok: true, total: keyNames.size, converted, already, failed, missing });
-    }
-
     if (path === '/api/admin/reveal' && method === 'POST') {
       if (!user || myRole !== 'owner') return json({ error: 'Tylko właściciel może podglądać hasła.' }, 403);
       let body = {};
@@ -1181,7 +1130,7 @@ async function handle(request, env) {
       for (const n of names) {
         const u = await getUserByLogin(env, n);
         if (!u) continue;
-        out.push({ username: u.username, number: u.number, password: await decryptPw(env, await env.CCS.get('vault:' + u.username.toLowerCase()), u.username) });
+        out.push({ username: u.username, number: u.number, password: await decryptPw(env, await env.CCS.get('vault:' + u.username.toLowerCase())) });
       }
       out.sort((a, b) => a.username.toLowerCase().localeCompare(b.username.toLowerCase()));
       return json({ ok: true, users: out });
