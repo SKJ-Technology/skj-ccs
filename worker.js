@@ -25,7 +25,64 @@ const MANIFEST = {
 };
 const SITEMAP_XML = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url>\n    <loc>https://ccs.skj-tech.online/</loc>\n    <lastmod>2026-12-31</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>1.0</priority>\n  </url>\n</urlset>\n';
 const ROBOTS_TXT = 'User-agent: *\nAllow: /\n\nSitemap: https://ccs.skj-tech.online/sitemap.xml\n';
-const SW_JS = "const CACHE = 'skj-ccs-v2';\nself.addEventListener('install', (e) => { self.skipWaiting(); });\nself.addEventListener('activate', (e) => { e.waitUntil(self.clients.claim()); });\nself.addEventListener('fetch', (e) => {\n  if (e.request.method !== 'GET') return;\n  const u = new URL(e.request.url);\n  if (u.pathname === '/manifest.webmanifest' || u.pathname.startsWith('/icon-')) {\n    e.respondWith(fetch(e.request).then((r) => { const c = r.clone(); caches.open(CACHE).then((k) => k.put(e.request, c)).catch(() => {}); return r; }).catch(() => caches.match(e.request)));\n  }\n});\n";
+const SW_JS = `const CACHE = 'skj-ccs-v3';
+self.addEventListener('install', (e) => { self.skipWaiting(); });
+self.addEventListener('activate', (e) => { e.waitUntil(self.clients.claim()); });
+self.addEventListener('fetch', (e) => {
+  if (e.request.method !== 'GET') return;
+  const u = new URL(e.request.url);
+  if (u.pathname === '/manifest.webmanifest' || u.pathname.startsWith('/icon-')) {
+    e.respondWith(fetch(e.request).then((r) => { const c = r.clone(); caches.open(CACHE).then((k) => k.put(e.request, c)).catch(() => {}); return r; }).catch(() => caches.match(e.request)));
+  }
+});
+async function lastNotifiedTs() {
+  try { const c = await caches.open('skj-ccs-meta'); const r = await c.match('/last-notified'); if (!r) return 0; return parseInt(await r.text(), 10) || 0; } catch (e) { return 0; }
+}
+async function setNotifiedTs(ts) {
+  try { const c = await caches.open('skj-ccs-meta'); await c.put('/last-notified', new Response(String(ts))); } catch (e) {}
+}
+self.addEventListener('push', (e) => {
+  e.waitUntil((async () => {
+    let data = null;
+    try { data = e.data ? e.data.json() : null; } catch (err) { data = null; }
+    if (data && (data.body || data.title)) {
+      const title = data.title || 'SKJ CCS';
+      const body = (data.from ? data.from + ': ' : '') + (data.body || 'Nowa wiadomość');
+      await self.registration.showNotification(title, { body, icon: '/icon-192.png', badge: '/icon-192.png', tag: 'skj-ccs-msg', data: { url: data.url || '/chat' } });
+      return;
+    }
+    try {
+      const r = await fetch('/api/state', { credentials: 'include' });
+      if (!r.ok) return;
+      const st = await r.json();
+      if (!st || !st.user) return;
+      const last = await lastNotifiedTs();
+      let best = null;
+      for (const m of (st.messages || [])) {
+        if (!m || m.from === st.user.number) continue;
+        if ((m.ts || 0) > last && (!best || m.ts > best.ts)) best = m;
+      }
+      if (!best) return;
+      await setNotifiedTs(best.ts);
+      await self.registration.showNotification('SKJ CCS', { body: best.from + ': ' + String(best.text || '').slice(0, 120), icon: '/icon-192.png', badge: '/icon-192.png', tag: 'skj-ccs-msg', data: { url: '/chat' } });
+    } catch (err) {}
+  })());
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const target = (e.notification.data && e.notification.data.url) || '/chat';
+  e.waitUntil((async () => {
+    const list = await clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const c of list) {
+      if (c.url.indexOf('/chat') !== -1 && 'focus' in c) { try { await c.focus(); return; } catch (err) {} }
+    }
+    for (const c of list) {
+      if ('focus' in c) { try { await c.focus(); return; } catch (err) {} }
+    }
+    if (clients.openWindow) await clients.openWindow(target);
+  })());
+});
+`;
 
 function json(data, status = 200, headers = {}) {
   return new Response(JSON.stringify(data), {
@@ -115,6 +172,8 @@ async function ensureDb(env) {
     env.DB.prepare('CREATE TABLE IF NOT EXISTS mig(flag TEXT PRIMARY KEY)'),
     env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_messages_from ON messages(from_num, ts)'),
     env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_messages_to ON messages(to_num, ts)'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS push(number TEXT PRIMARY KEY, subs TEXT)'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS kv_secret(k TEXT PRIMARY KEY, v TEXT)'),
   ]);
   dbReady = true;
 }
@@ -230,6 +289,130 @@ async function currentUser(req, env) {
   if (!raw) return null;
   try { return JSON.parse(raw); } catch { return null; }
 }
+function b64u(bytes) {
+  let s = '';
+  for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function b64uDec(str) {
+  const pad = '='.repeat((4 - (String(str).length % 4)) % 4);
+  const bin = atob(String(str).replace(/-/g, '+').replace(/_/g, '/') + pad);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+function catBytes(...arrs) {
+  let len = 0;
+  for (const a of arrs) len += a.length;
+  const out = new Uint8Array(len);
+  let off = 0;
+  for (const a of arrs) { out.set(a, off); off += a.length; }
+  return out;
+}
+async function hkdfExtract(salt, ikm) {
+  const key = await crypto.subtle.importKey('raw', salt, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return new Uint8Array(await crypto.subtle.sign('HMAC', key, ikm));
+}
+async function hkdfExpand(prk, info, len) {
+  const key = await crypto.subtle.importKey('raw', prk, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const t = new Uint8Array(await crypto.subtle.sign('HMAC', key, catBytes(info, new Uint8Array([1]))));
+  return t.slice(0, len);
+}
+async function getVapid(env) {
+  const readStored = async () => {
+    const pubRow = await env.DB.prepare('SELECT v FROM kv_secret WHERE k = ?').bind('vapid:pub').first();
+    const jwkRow = await env.DB.prepare('SELECT v FROM kv_secret WHERE k = ?').bind('vapid:jwk').first();
+    if (pubRow && jwkRow) { try { return { pub: pubRow.v, jwk: JSON.parse(jwkRow.v) }; } catch {} }
+    return null;
+  };
+  const stored = await readStored();
+  if (stored) return stored;
+  const kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const jwk = await crypto.subtle.exportKey('jwk', kp.privateKey);
+  const pub = b64u(catBytes(new Uint8Array([4]), b64uDec(jwk.x), b64uDec(jwk.y)));
+  await env.DB.batch([
+    env.DB.prepare('INSERT OR IGNORE INTO kv_secret(k, v) VALUES (?, ?)').bind('vapid:pub', pub),
+    env.DB.prepare('INSERT OR IGNORE INTO kv_secret(k, v) VALUES (?, ?)').bind('vapid:jwk', JSON.stringify(jwk)),
+  ]);
+  const again = await readStored();
+  return again || { pub, jwk };
+}
+async function vapidJwt(endpoint, vapid) {
+  const enc = new TextEncoder();
+  const b64 = (o) => b64u(enc.encode(JSON.stringify(o)));
+  const now = Math.floor(Date.now() / 1000);
+  const header = b64({ typ: 'JWT', alg: 'ES256' });
+  const payload = b64({ aud: new URL(endpoint).origin, exp: now + 43200, sub: 'mailto:skj-tech@hotmail.com' });
+  const input = header + '.' + payload;
+  const key = await crypto.subtle.importKey('jwk', { kty: 'EC', crv: 'P-256', x: vapid.jwk.x, y: vapid.jwk.y, d: vapid.jwk.d, ext: true, key_ops: ['sign'] }, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, enc.encode(input));
+  return input + '.' + b64u(new Uint8Array(sig));
+}
+async function encryptPush(sub, plaintext) {
+  const uaPub = b64uDec(sub.keys.p256dh);
+  const authSecret = b64uDec(sub.keys.auth);
+  const uaKey = await crypto.subtle.importKey('raw', uaPub, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+  const asPair = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+  const asPubRaw = new Uint8Array(await crypto.subtle.exportKey('raw', asPair.publicKey));
+  const ecdhSecret = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: uaKey }, asPair.privateKey, 256));
+  const enc = new TextEncoder();
+  const keyInfo = catBytes(enc.encode('WebPush: info\0'), uaPub, asPubRaw);
+  const ikm = await hkdfExpand(await hkdfExtract(authSecret, ecdhSecret), keyInfo, 32);
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const prk = await hkdfExtract(salt, ikm);
+  const cek = await hkdfExpand(prk, enc.encode('Content-Encoding: aes128gcm\0'), 16);
+  const nonce = await hkdfExpand(prk, enc.encode('Content-Encoding: nonce\0'), 12);
+  const aesKey = await crypto.subtle.importKey('raw', cek, { name: 'AES-GCM' }, false, ['encrypt']);
+  const body = new Uint8Array(plaintext.length + 1);
+  body.set(plaintext, 0);
+  body[plaintext.length] = 2;
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce, tagLength: 128 }, aesKey, body));
+  const hdr = new Uint8Array(16 + 4 + 1 + 65);
+  hdr.set(salt, 0);
+  hdr.set(new Uint8Array([0, 0, 16, 0]), 16);
+  hdr[20] = 65;
+  hdr.set(asPubRaw, 21);
+  return catBytes(hdr, ct);
+}
+async function sendPushTo(env, number, fromNum, text) {
+  let row = null;
+  try { row = await env.DB.prepare('SELECT subs FROM push WHERE number = ?').bind(number).first(); } catch (e) { return; }
+  if (!row || !row.subs) return;
+  let subs = [];
+  try { subs = JSON.parse(row.subs) || []; } catch (e) { return; }
+  if (!Array.isArray(subs) || !subs.length) return;
+  const vapid = await getVapid(env);
+  const payload = new TextEncoder().encode(JSON.stringify({ title: 'SKJ CCS', body: String(text || '').slice(0, 120), from: fromNum, url: '/chat' }));
+  const dead = [];
+  await Promise.all(subs.map(async (s) => {
+    try {
+      if (!s || !s.endpoint || !s.keys || !s.keys.p256dh || !s.keys.auth) return;
+      const jwt = await vapidJwt(s.endpoint, vapid);
+      const body = await encryptPush(s, payload);
+      const res = await Promise.race([
+        fetch(s.endpoint, {
+          method: 'POST',
+          headers: {
+            'Authorization': 'vapid t=' + jwt + ', k=' + vapid.pub,
+            'Content-Encoding': 'aes128gcm',
+            'Content-Type': 'application/octet-stream',
+            'TTL': '3600',
+            'Urgency': 'normal',
+          },
+          body,
+        }),
+        new Promise((r) => setTimeout(() => r({ status: 0 }), 4000)),
+      ]);
+      if (res && (res.status === 404 || res.status === 410)) dead.push(s.endpoint);
+    } catch (e) {}
+  }));
+  if (dead.length) {
+    const left = subs.filter((s) => !s || !dead.includes(s.endpoint));
+    try {
+      await env.DB.prepare('INSERT INTO push(number, subs) VALUES (?, ?) ON CONFLICT(number) DO UPDATE SET subs = excluded.subs').bind(number, JSON.stringify(left)).run();
+    } catch (e) {}
+  }
+}
 function png(b64) {
   const bin = atob(b64);
   const bytes = new Uint8Array(bin.length);
@@ -301,7 +484,7 @@ function head(title) {
 const CHLOG_DLG = `<div id="chlogdlg" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:16px">
   <div style="width:min(100%,400px);max-height:85vh;overflow:auto;background:#14141c;border:1px solid #2a2a36;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:8px">
     <b style="font-size:16px">Changelog</b>
-    <div style="font-size:14px;color:#bbb;line-height:1.5"><b>0.2.1</b> — Większe zabezpieczenia przed wyciekami! Od teraz konta mają inne interfejsy i pliki niż konta administratorów<br>• czat długi przewija się w okienku czatu, a nie rozciąga strony<br>• nowa wiadomość podnosi czat na górę listy<br>• status pod ostatnią wysłaną wiadomością: wysyłanie / wysłano / dostarczono / przeczytano (odświeżanie co 15 s)<br>• wiadomości i liczniki w bazie D1; dzienny limit 300 wiadomości i jego licznik usunięte<br>• odświeżanie co 15 s zamiast co 3 s i mniej odczytów z bazy<br><br><b>0.2</b> — pierwsza aktualizacja<br>• konta i książka adresowa w bazie (nie w kodzie)<br>• panel „Zarządzaj użytkownikami” dla Test1 i adminów: tworzenie kont z numerem -PL.000000001, usuwanie, role Admin i Właściciel<br>• odzyskiwanie hasła kodem widocznym tylko na koncie Test1<br>• PWA — można zainstalować jako aplikację<br>• wysłane wiadomości czekające na serwer nie znikają po odświeżeniu<br>• tworzenie konta z własnym hasłem (wpisywanym dwa razy)<br>• prośby o reset hasła widzą wszyscy admini i właściciele<br>• nazwa czatu: numer • nazwa użytkownika<br>• admin/właściciel może zmienić hasło innemu kontu (przycisk „Hasło” w panelu)<br>• nazwa konta nie może zawierać spacji<br>• właściciel ma guzik „Podgląd hasła” w panelu (pyta o hasło zalogowanego konta); hasła w bazie są zaszyfrowane, a po 5 złych próbach podgląd blokuje się na 15 minut<br>• przy tworzeniu konta można wybrać prefiks -TS. (wtedy numer ma 2 cyfry, np. -TS.03)<br>• poprawka wyglądu nagłówka na telefonie (przyciski nie nachodzą na pasek)<br>• wersja 0.1: logowanie, czaty, zmiana hasła</div>
+    <div style="font-size:14px;color:#bbb;line-height:1.5"><b>0.2.1</b> — Większe zabezpieczenia przed wyciekami! Od teraz konta mają inne interfejsy i pliki niż konta administratorów<br>• czat długi przewija się w okienku czatu, a nie rozciąga strony<br>• nowa wiadomość podnosi czat na górę listy<br>• status pod ostatnią wysłaną wiadomością: wysyłanie / wysłano / dostarczono / przeczytano (odświeżanie co 15 s)<br>• wiadomości i liczniki w bazie D1; dzienny limit 300 wiadomości i jego licznik usunięte<br>• odświeżanie co 15 s zamiast co 3 s i mniej odczytów z bazy<br>• powiadomienia push w PWA, gdy przyjdzie nowa wiadomość (przycisk «Powiadomienia» w nagłówku)<br><br><b>0.2</b> — pierwsza aktualizacja<br>• konta i książka adresowa w bazie (nie w kodzie)<br>• panel „Zarządzaj użytkownikami” dla Test1 i adminów: tworzenie kont z numerem -PL.000000001, usuwanie, role Admin i Właściciel<br>• odzyskiwanie hasła kodem widocznym tylko na koncie Test1<br>• PWA — można zainstalować jako aplikację<br>• wysłane wiadomości czekające na serwer nie znikają po odświeżeniu<br>• tworzenie konta z własnym hasłem (wpisywanym dwa razy)<br>• prośby o reset hasła widzą wszyscy admini i właściciele<br>• nazwa czatu: numer • nazwa użytkownika<br>• admin/właściciel może zmienić hasło innemu kontu (przycisk „Hasło” w panelu)<br>• nazwa konta nie może zawierać spacji<br>• właściciel ma guzik „Podgląd hasła” w panelu (pyta o hasło zalogowanego konta); hasła w bazie są zaszyfrowane, a po 5 złych próbach podgląd blokuje się na 15 minut<br>• przy tworzeniu konta można wybrać prefiks -TS. (wtedy numer ma 2 cyfry, np. -TS.03)<br>• poprawka wyglądu nagłówka na telefonie (przyciski nie nachodzą na pasek)<br>• wersja 0.1: logowanie, czaty, zmiana hasła</div>
     <button class="small" id="chlogclose" type="button">Zamknij</button>
   </div>
 </div>`;
@@ -509,6 +692,46 @@ $('#chlogclose').addEventListener('click',()=>$('#chlogdlg').classList.add('hidd
 refresh();
 setInterval(()=>{ if(ME && !document.hidden) refresh(); }, 15000);
 if('serviceWorker' in navigator){ navigator.serviceWorker.register('/sw.js').catch(()=>{}); }
+if('Notification' in window && 'PushManager' in window && 'serviceWorker' in navigator){
+  const pb=$('#pushbtn');
+  if(pb){
+    pb.classList.remove('hidden');
+    window.__pushSub=null;
+    function pushB64(s){ const pad='='.repeat((4-s.length%4)%4); const b=atob((s+pad).replace(/-/g,'+').replace(/_/g,'/')); const o=new Uint8Array(b.length); for(let i=0;i<b.length;i++) o[i]=b.charCodeAt(i); return o; }
+    window.__refreshPush=async()=>{
+      let on=false;
+      try{ if(Notification.permission==='granted'){ const reg=await navigator.serviceWorker.ready; window.__pushSub=await reg.pushManager.getSubscription(); on=!!window.__pushSub; } }catch(e){}
+      pb.textContent=on?'Powiadomienia: włączone':'Powiadomienia';
+    };
+    pb.addEventListener('click',async()=>{
+      try{
+        if(window.__pushSub){
+          if(!confirm('Wyłączyć powiadomienia push?')) return;
+          const ep=window.__pushSub.endpoint;
+          try{ await api('/api/push/unsubscribe',{method:'POST',body:JSON.stringify({endpoint:ep})}); }catch(e){}
+          try{ await window.__pushSub.unsubscribe(); }catch(e){}
+          window.__pushSub=null; await window.__refreshPush(); return;
+        }
+        if(Notification.permission!=='granted'){
+          const p=await Notification.requestPermission();
+          if(p!=='granted'){ return; }
+        }
+        const reg=await navigator.serviceWorker.ready;
+        let sub=await reg.pushManager.getSubscription();
+        if(!sub){
+          const {ok,d}=await api('/api/push/key');
+          if(!ok||!d.key) throw new Error('brak klucza');
+          sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:pushB64(d.key)});
+        }
+        const j=sub.toJSON();
+        const r=await api('/api/push/subscribe',{method:'POST',body:JSON.stringify({endpoint:j.endpoint,keys:j.keys})});
+        if(!r.ok) throw new Error(r.d.error||'błąd');
+        window.__pushSub=sub; await window.__refreshPush();
+      }catch(e){ alert('Nie udało się włączyć powiadomień: '+(e&&e.message?e.message:e)); }
+    });
+    window.__refreshPush();
+  }
+}
 `;
 
 const CODEDLG = `<div id="codedlg" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:20px">
@@ -652,7 +875,7 @@ function appPage(kind) {
   return head(title) + `
 <main>
 <div id="app">
-  <header><b>SKJ CCS 0.2.1<span class="num" id="me"></span></b>` + (admin ? '<button class="small hidden" id="admbtn">Zarządzaj użytkownikami</button>' : '') + `<button class="small" id="chlogbtn2">Changelog</button><button class="small" id="pwdbtn">Zmień hasło</button><button class="small" id="out">Wyloguj</button></header>
+  <header><b>SKJ CCS 0.2.1<span class="num" id="me"></span></b>` + (admin ? '<button class="small hidden" id="admbtn">Zarządzaj użytkownikami</button>' : '') + `<button class="small hidden" id="pushbtn">Powiadomienia</button><button class="small" id="chlogbtn2">Changelog</button><button class="small" id="pwdbtn">Zmień hasło</button><button class="small" id="out">Wyloguj</button></header>
   <div id="chats">
     <div id="chatlist" style="display:flex;flex-direction:column;gap:8px"></div>
     <div class="newbar">
@@ -905,6 +1128,50 @@ async function handle(request, env) {
       return json({ ok: true, users: out });
     }
 
+    if (path === '/api/push/key' && method === 'GET') {
+      const vapid = await getVapid(env);
+      return json({ key: vapid.pub });
+    }
+
+    if (path === '/api/push/subscribe' && method === 'POST') {
+      if (!user) return json({ error: 'Nie zalogowano.' }, 401);
+      let body = {};
+      try { body = await request.json(); } catch {}
+      const sub = (body && body.subscription) || body || {};
+      const endpoint = String(sub.endpoint || '').trim();
+      const keys = sub.keys || {};
+      const p256dh = String(keys.p256dh || '').trim();
+      const auth = String(keys.auth || '').trim();
+      if (!/^https:\/\//.test(endpoint) || endpoint.length > 1000) return json({ error: 'Błędna subskrypcja.' }, 400);
+      let p256ok = false, authok = false;
+      try { p256ok = b64uDec(p256dh).length === 65; } catch (e) {}
+      try { authok = b64uDec(auth).length >= 16; } catch (e) {}
+      if (!p256ok || !authok) return json({ error: 'Błędne klucze subskrypcji.' }, 400);
+      const row = await env.DB.prepare('SELECT subs FROM push WHERE number = ?').bind(user.number).first();
+      let subs = [];
+      try { subs = JSON.parse((row && row.subs) || '[]') || []; } catch { subs = []; }
+      if (!Array.isArray(subs)) subs = [];
+      subs = subs.filter((s) => s && s.endpoint !== endpoint);
+      subs.push({ endpoint, keys: { p256dh, auth }, at: Date.now() });
+      if (subs.length > 10) subs = subs.slice(-10);
+      await env.DB.prepare('INSERT INTO push(number, subs) VALUES (?, ?) ON CONFLICT(number) DO UPDATE SET subs = excluded.subs').bind(user.number, JSON.stringify(subs)).run();
+      return json({ ok: true, count: subs.length });
+    }
+
+    if (path === '/api/push/unsubscribe' && method === 'POST') {
+      if (!user) return json({ error: 'Nie zalogowano.' }, 401);
+      let body = {};
+      try { body = await request.json(); } catch {}
+      const endpoint = String(body.endpoint || '').trim();
+      const row = await env.DB.prepare('SELECT subs FROM push WHERE number = ?').bind(user.number).first();
+      let subs = [];
+      try { subs = JSON.parse((row && row.subs) || '[]') || []; } catch { subs = []; }
+      if (!Array.isArray(subs)) subs = [];
+      const left = endpoint ? subs.filter((s) => s && s.endpoint !== endpoint) : [];
+      await env.DB.prepare('INSERT INTO push(number, subs) VALUES (?, ?) ON CONFLICT(number) DO UPDATE SET subs = excluded.subs').bind(user.number, JSON.stringify(left)).run();
+      return json({ ok: true });
+    }
+
     if (path === '/api/seen' && method === 'POST') {
       if (!user) return json({ error: 'Nie zalogowano.' }, 401);
       let body = {};
@@ -981,6 +1248,7 @@ async function handle(request, env) {
       const id = 'msg:' + ts + ':' + hex(crypto.getRandomValues(new Uint8Array(4)));
       const msg = { id, from: user.number, to: target.number, text, ts };
       await addToBox(env, user.number, msg);
+      try { await sendPushTo(env, target.number, user.number, text); } catch (e) {}
       return json({ ok: true, id, ts }, 201);
     }
 
