@@ -258,7 +258,7 @@ function html(body) {
 
 const CSS = `*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:#0b0b0f;color:#e9e9f0;font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
-button{font:inherit}
+button,input,textarea{font:inherit}
 button{cursor:pointer}
 .hidden{display:none!important}
 main{display:flex;flex-direction:column;height:100%}
