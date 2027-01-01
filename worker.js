@@ -569,7 +569,7 @@ function loginPage() {
     <button class="btn" type="submit">Zaloguj</button>
     <button class="small" id="forgot" type="button" style="background:none;border:0;color:#b4b4c4">Zapomniałem hasła 😭😭😭</button>
     <button class="small" id="chlogbtn" type="button" style="background:none;border:0;color:#b4b4c4">Changelog</button>
-    <div class="disclaimer">Nie odpowiadamy za to co wysyłasz</div>
+    <div class="warnbox">Nie odpowiadamy za to co wysyłasz</div>
     <div class="err" id="lerr"></div>
   </form>
 </div>
@@ -889,7 +889,7 @@ function appPage(kind) {
   <header><b>SKJ CCS 0.2.1<span class="num" id="me"></span></b>` + (admin ? '<button class="small hidden" id="admbtn">Zarządzaj użytkownikami</button>' : '') + `<button class="small hidden" id="pushbtn">Powiadomienia</button><button class="small" id="chlogbtn2">Changelog</button><button class="small" id="pwdbtn">Zmień hasło</button><button class="small" id="out">Wyloguj</button></header>
   <div id="chats">
     <div class="warnbox">⚠️ Nie podawaj NIKOMU danych osobowych! Nie do tego jest ta platforma! To może wyciec!</div>
-    <div class="disclaimer">Nie odpowiadamy za to co wysyłasz</div>
+    <div class="warnbox">Nie odpowiadamy za to co wysyłasz</div>
     <div id="chatlist" style="display:flex;flex-direction:column;gap:8px"></div>
     <div class="newbar">
       <input id="newnum" placeholder="Numer, np. -TS.02" autocomplete="off" autocapitalize="characters">
