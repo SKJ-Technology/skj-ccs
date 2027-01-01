@@ -1,7 +1,6 @@
 const SALT = 'skj-ccs-v1-salt';
 const ITER = 150000;
 const TTL = 172800; // 2 dni
-const DAILY_MSG_LIMIT = 300;
 // hash = sha256(pbkdf2-sha256(hasło, SALT, 150000))
 // konta w KV (user:<login>, number:<numer>); wiadomości, licznik dnia, seen i nazwy w D1 (env.DB)
 const USERS_SEED = [
@@ -111,7 +110,6 @@ async function ensureDb(env) {
   if (dbReady) return;
   await env.DB.batch([
     env.DB.prepare('CREATE TABLE IF NOT EXISTS messages(id TEXT PRIMARY KEY, from_num TEXT, to_num TEXT, text TEXT, ts INTEGER)'),
-    env.DB.prepare('CREATE TABLE IF NOT EXISTS daily(day TEXT PRIMARY KEY, used INTEGER)'),
     env.DB.prepare('CREATE TABLE IF NOT EXISTS seen(number TEXT PRIMARY KEY, app INTEGER, read_json TEXT)'),
     env.DB.prepare('CREATE TABLE IF NOT EXISTS names(number TEXT PRIMARY KEY, username TEXT)'),
     env.DB.prepare('CREATE TABLE IF NOT EXISTS mig(flag TEXT PRIMARY KEY)'),
@@ -168,17 +166,6 @@ async function getIndex(env) {
 }
 async function setIndex(env, names) {
   await env.CCS.put('users:index', JSON.stringify(names));
-}
-function dayKey() {
-  return new Date().toISOString().slice(0, 10);
-}
-async function getUsedToday(env) {
-  const row = await env.DB.prepare('SELECT used FROM daily WHERE day = ?').bind(dayKey()).first();
-  return parseInt((row && row.used) || 0, 10) || 0;
-}
-async function incUsedToday(env) {
-  const r = await env.DB.prepare('INSERT INTO daily(day, used) VALUES (?, 1) ON CONFLICT(day) DO UPDATE SET used = used + 1 WHERE used < ?').bind(dayKey(), DAILY_MSG_LIMIT).run();
-  return !!(r && r.meta && r.meta.changes);
 }
 async function readSeen(env, number) {
   const row = await env.DB.prepare('SELECT app, read_json FROM seen WHERE number = ?').bind(number).first();
@@ -314,7 +301,7 @@ function head(title) {
 const CHLOG_DLG = `<div id="chlogdlg" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:16px">
   <div style="width:min(100%,400px);max-height:85vh;overflow:auto;background:#14141c;border:1px solid #2a2a36;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:8px">
     <b style="font-size:16px">Changelog</b>
-    <div style="font-size:14px;color:#bbb;line-height:1.5"><b>0.2.1</b> — Większe zabezpieczenia przed wyciekami! Od teraz konta mają inne interfejsy i pliki niż konta administratorów<br>• czat długi przewija się w okienku czatu, a nie rozciąga strony<br>• nowa wiadomość podnosi czat na górę listy<br>• status pod ostatnią wysłaną wiadomością: wysyłanie / wysłano / dostarczono / przeczytano (odświeżanie co 15 s)<br>• licznik wiadomości nad czatami i dzienny limit 300 wiadomości (gdy 0, wysyłanie zablokowane do jutra); licznik resetuje się o północy UTC<br>• odświeżanie co 15 s zamiast co 3 s i mniej odczytów z bazy<br><br><b>0.2</b> — pierwsza aktualizacja<br>• konta i książka adresowa w bazie (nie w kodzie)<br>• panel „Zarządzaj użytkownikami” dla Test1 i adminów: tworzenie kont z numerem -PL.000000001, usuwanie, role Admin i Właściciel<br>• odzyskiwanie hasła kodem widocznym tylko na koncie Test1<br>• PWA — można zainstalować jako aplikację<br>• wysłane wiadomości czekające na serwer nie znikają po odświeżeniu<br>• tworzenie konta z własnym hasłem (wpisywanym dwa razy)<br>• prośby o reset hasła widzą wszyscy admini i właściciele<br>• nazwa czatu: numer • nazwa użytkownika<br>• admin/właściciel może zmienić hasło innemu kontu (przycisk „Hasło” w panelu)<br>• nazwa konta nie może zawierać spacji<br>• właściciel ma guzik „Podgląd hasła” w panelu (pyta o hasło zalogowanego konta); hasła w bazie są zaszyfrowane, a po 5 złych próbach podgląd blokuje się na 15 minut<br>• przy tworzeniu konta można wybrać prefiks -TS. (wtedy numer ma 2 cyfry, np. -TS.03)<br>• poprawka wyglądu nagłówka na telefonie (przyciski nie nachodzą na pasek)<br>• wersja 0.1: logowanie, czaty, zmiana hasła</div>
+    <div style="font-size:14px;color:#bbb;line-height:1.5"><b>0.2.1</b> — Większe zabezpieczenia przed wyciekami! Od teraz konta mają inne interfejsy i pliki niż konta administratorów<br>• czat długi przewija się w okienku czatu, a nie rozciąga strony<br>• nowa wiadomość podnosi czat na górę listy<br>• status pod ostatnią wysłaną wiadomością: wysyłanie / wysłano / dostarczono / przeczytano (odświeżanie co 15 s)<br>• wiadomości i liczniki w bazie D1; dzienny limit 300 wiadomości i jego licznik usunięte<br>• odświeżanie co 15 s zamiast co 3 s i mniej odczytów z bazy<br><br><b>0.2</b> — pierwsza aktualizacja<br>• konta i książka adresowa w bazie (nie w kodzie)<br>• panel „Zarządzaj użytkownikami” dla Test1 i adminów: tworzenie kont z numerem -PL.000000001, usuwanie, role Admin i Właściciel<br>• odzyskiwanie hasła kodem widocznym tylko na koncie Test1<br>• PWA — można zainstalować jako aplikację<br>• wysłane wiadomości czekające na serwer nie znikają po odświeżeniu<br>• tworzenie konta z własnym hasłem (wpisywanym dwa razy)<br>• prośby o reset hasła widzą wszyscy admini i właściciele<br>• nazwa czatu: numer • nazwa użytkownika<br>• admin/właściciel może zmienić hasło innemu kontu (przycisk „Hasło” w panelu)<br>• nazwa konta nie może zawierać spacji<br>• właściciel ma guzik „Podgląd hasła” w panelu (pyta o hasło zalogowanego konta); hasła w bazie są zaszyfrowane, a po 5 złych próbach podgląd blokuje się na 15 minut<br>• przy tworzeniu konta można wybrać prefiks -TS. (wtedy numer ma 2 cyfry, np. -TS.03)<br>• poprawka wyglądu nagłówka na telefonie (przyciski nie nachodzą na pasek)<br>• wersja 0.1: logowanie, czaty, zmiana hasła</div>
     <button class="small" id="chlogclose" type="button">Zamknij</button>
   </div>
 </div>`;
@@ -411,7 +398,7 @@ const PWD_DLG = `<div id="pwddlg" class="hidden" style="position:fixed;inset:0;b
 
 const COMMON_JS = `
 const $=s=>document.querySelector(s);
-let ME=null, PEER=null, MSGS=[], PENDING=[], NAMES={}, ROLE='user', USERLIST=[], LASTCODE=null, QUOTA=null, STATUS={}, SEENINIT=false, MARKED={};
+let ME=null, PEER=null, MSGS=[], PENDING=[], NAMES={}, ROLE='user', USERLIST=[], LASTCODE=null, STATUS={}, SEENINIT=false, MARKED={};
 function label(p){ return NAMES[p] ? p+' • '+NAMES[p] : p; }
 function esc(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 async function api(path,opt){const r=await fetch(path,{headers:{'content-type':'application/json'},...opt});const d=await r.json().catch(()=>({}));return {ok:r.ok,status:r.status,d}}
@@ -478,7 +465,6 @@ async function refresh(){
   savePending();
   ROLE=d.role||'user';
   $('#me').textContent=' · '+d.user.number+' ('+d.user.username+')'+(ROLE==='owner'?' · właściciel':(ROLE==='admin'?' · admin':''));
-  if(d.quota){ QUOTA=d.quota.remaining; const q=$('#quota'); if(q) q.textContent='Wiadomości do końca dzisiejszego działania CCS (spokojnie, jutro wróci): '+d.quota.remaining; }
   STATUS=d.status||{};
   if(!SEENINIT){ SEENINIT=true; markSeen(PEER||null); }
   if(PEER){ const li=lastIncomingId(PEER); if(li && li!==MARKED[PEER]){ MARKED[PEER]=li; markSeen(PEER); } }
@@ -487,9 +473,8 @@ async function refresh(){
 }
 async function send(){
   const text=$('#text').value.trim(); if(!text||!PEER) return;
-  if(QUOTA!==null && QUOTA<=0){ $('#note').textContent='Limit wiadomości na dziś wyczerpany — spokojnie, jutro wróci.'; return; }
   const {ok,status,d}=await api('/api/send',{method:'POST',body:JSON.stringify({to:PEER,text})});
-  if(!ok){$('#note').textContent=status===404?('Error 404 · Osoba nie istnieje: '+PEER):(d.error||'Błąd wysyłania'); if(status===429 && QUOTA!==null) QUOTA=0; return;}
+  if(!ok){$('#note').textContent=status===404?('Error 404 · Osoba nie istnieje: '+PEER):(d.error||'Błąd wysyłania'); return;}
   $('#text').value='';
   const sent={id:d.id||('local:'+Date.now()),from:ME.number,to:PEER,text,ts:d.ts||Date.now(),pending:true};
   MSGS.push(sent); PENDING.push(sent); savePending();
@@ -669,7 +654,6 @@ function appPage(kind) {
 <div id="app">
   <header><b>SKJ CCS 0.2.1<span class="num" id="me"></span></b>` + (admin ? '<button class="small hidden" id="admbtn">Zarządzaj użytkownikami</button>' : '') + `<button class="small" id="chlogbtn2">Changelog</button><button class="small" id="pwdbtn">Zmień hasło</button><button class="small" id="out">Wyloguj</button></header>
   <div id="chats">
-    <div id="quota" style="font-size:12px;color:#a6a6b8;text-align:center;padding:2px 6px"></div>
     <div id="chatlist" style="display:flex;flex-direction:column;gap:8px"></div>
     <div class="newbar">
       <input id="newnum" placeholder="Numer, np. -TS.02" autocomplete="off" autocapitalize="characters">
@@ -962,8 +946,6 @@ async function handle(request, env) {
         if (!peerNums[m.from] && allNames[m.from]) peerNums[m.from] = allNames[m.from];
         if (!peerNums[m.to] && allNames[m.to]) peerNums[m.to] = allNames[m.to];
       }
-      const usedToday = await getUsedToday(env);
-      const quota = { remaining: Math.max(0, DAILY_MSG_LIMIT - usedToday), limit: DAILY_MSG_LIMIT };
       const sentPeers = {};
       for (const m of mine) { if (m.from === user.number) sentPeers[m.to] = 1; }
       const peerSeen = {};
@@ -983,7 +965,7 @@ async function handle(request, env) {
         }
         status[m.id] = st;
       }
-      return json({ user, role: myRoleNow, names: peerNums, messages: mine.slice(-500), resetRequests: requests, quota, status });
+      return json({ user, role: myRoleNow, names: peerNums, messages: mine.slice(-500), resetRequests: requests, status });
     }
 
     if (path === '/api/send' && method === 'POST') {
@@ -995,7 +977,6 @@ async function handle(request, env) {
       if (!text) return json({ error: 'Pusta wiadomość.' }, 400);
       const target = await getUserByNumber(env, to);
       if (!target) return json({ error: 'Osoba nie istnieje', code: 404, to }, 404);
-      if (!(await incUsedToday(env))) return json({ error: 'Limit wiadomości na dziś wyczerpany — spokojnie, jutro wróci.' }, 429);
       const ts = Date.now();
       const id = 'msg:' + ts + ':' + hex(crypto.getRandomValues(new Uint8Array(4)));
       const msg = { id, from: user.number, to: target.number, text, ts };
