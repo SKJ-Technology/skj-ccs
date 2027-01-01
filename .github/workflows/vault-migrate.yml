@@ -1,0 +1,256 @@
+name: Vault migrate
+on:
+  workflow_dispatch:
+    inputs:
+      phase:
+        description: "rekey or finalize"
+        required: true
+        default: "rekey"
+permissions:
+  contents: write
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Patch worker.js
+        env:
+          PHASE: ${{ inputs.phase }}
+        run: |
+          python3 - <<'PY'
+          import os, re
+          phase = os.environ.get('PHASE', 'rekey')
+          t = open('worker.js', encoding='utf-8').read()
+
+          if phase == 'rekey':
+              old_key_block = """const VAULT_KEY_SEED = 'skj-ccs-vault-2026';
+async function vaultKey() {
+  const raw = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(VAULT_KEY_SEED));
+  return crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+}"""
+              new_key_block = """const VAULT_KEY_LEGACY = 'skj-ccs-vault-2026';
+async function vaultKeyFrom(seed) {
+  const raw = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(seed));
+  return crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+}
+async function vaultKey(env) {
+  if (!env.VAULT_KEY) throw new Error('Brak sekretu VAULT_KEY');
+  return vaultKeyFrom(env.VAULT_KEY);
+}"""
+              assert t.count(old_key_block) == 1
+              t = t.replace(old_key_block, new_key_block)
+
+              old_enc = """async function encryptPw(pw) {
+  const key = await vaultKey();
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(pw)));
+  const all = new Uint8Array(12 + ct.length);
+  all.set(iv, 0); all.set(ct, 12);
+  return 'enc:' + b64enc(all);
+}"""
+              new_enc = """async function encryptPw(env, pw) {
+  const key = await vaultKey(env);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(pw)));
+  const all = new Uint8Array(12 + ct.length);
+  all.set(iv, 0); all.set(ct, 12);
+  return 'enc:' + b64enc(all);
+}"""
+              assert t.count(old_enc) == 1
+              t = t.replace(old_enc, new_enc)
+
+              old_dec = """async function decryptPw(stored) {
+  if (!stored) return null;
+  if (!String(stored).startsWith('enc:')) return stored;
+  try {
+    const all = b64dec(String(stored).slice(4));
+    const key = await vaultKey();
+    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, key, all.slice(12));
+    return new TextDecoder().decode(pt);
+  } catch { return null; }
+}"""
+              new_dec = """async function decryptPw(env, stored, login) {
+  if (!stored) return null;
+  if (!String(stored).startsWith('enc:')) return stored;
+  try {
+    const all = b64dec(String(stored).slice(4));
+    const key = await vaultKey(env);
+    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, key, all.slice(12));
+    return new TextDecoder().decode(pt);
+  } catch {}
+  try {
+    const all = b64dec(String(stored).slice(4));
+    const oldKey = await vaultKeyFrom(VAULT_KEY_LEGACY);
+    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, oldKey, all.slice(12));
+    const plain = new TextDecoder().decode(pt);
+    if (login) {
+      try { await env.CCS.put('vault:' + String(login).toLowerCase(), await encryptPw(env, plain)); } catch {}
+    }
+    return plain;
+  } catch { return null; }
+}"""
+              assert t.count(old_dec) == 1
+              t = t.replace(old_dec, new_dec)
+
+              for a, b in [
+                  ("encryptPw('1tseT')", "encryptPw(env, '1tseT')"),
+                  ("encryptPw(body.newplain)", "encryptPw(env, body.newplain)"),
+                  ("encryptPw(body.pw)", "encryptPw(env, body.pw)"),
+                  ("decryptPw(await env.CCS.get('vault:' + u.username.toLowerCase()))", "decryptPw(env, await env.CCS.get('vault:' + u.username.toLowerCase()), u.username)"),
+              ]:
+                  assert t.count(a) >= 1, a
+                  t = t.replace(a, b)
+
+              rekey = """    if (path === '/api/admin/vault-rekey' && method === 'POST') {
+      if (!user || myRole !== 'owner') return json({ error: 'Brak dostępu.' }, 403);
+      if (!env.VAULT_KEY) return json({ error: 'Brak sekretu VAULT_KEY.' }, 500);
+      const newKey = await vaultKey(env);
+      const oldKey = await vaultKeyFrom(VAULT_KEY_LEGACY);
+      const keyNames = new Set();
+      for (const n of await getIndex(env)) keyNames.add('vault:' + String(n).toLowerCase());
+      try {
+        let cursor;
+        do {
+          const page = await env.CCS.list({ prefix: 'vault:', cursor });
+          for (const k of (page.keys || [])) keyNames.add(k.name);
+          cursor = page.list_complete ? undefined : page.cursor;
+        } while (cursor);
+      } catch {}
+      let converted = 0, already = 0, failed = 0, missing = 0;
+      for (const keyName of keyNames) {
+        const stored = await env.CCS.get(keyName);
+        if (!stored) { missing++; continue; }
+        if (!String(stored).startsWith('enc:')) { already++; continue; }
+        let okNew = false;
+        try {
+          const all = b64dec(String(stored).slice(4));
+          await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, newKey, all.slice(12));
+          okNew = true;
+        } catch { okNew = false; }
+        if (okNew) { already++; continue; }
+        let oldPt = null;
+        try {
+          const all = b64dec(String(stored).slice(4));
+          const buf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, oldKey, all.slice(12));
+          oldPt = new TextDecoder().decode(buf);
+        } catch { oldPt = null; }
+        if (oldPt === null) { failed++; continue; }
+        await env.CCS.put(keyName, await encryptPw(env, oldPt));
+        converted++;
+      }
+      return json({ ok: true, total: keyNames.size, converted, already, failed, missing });
+    }
+
+"""
+              anchor = "    if (path === '/api/admin/reveal' && method === 'POST') {"
+              assert t.count(anchor) == 1
+              t = t.replace(anchor, rekey + anchor)
+
+          elif phase == 'finalize':
+              m = re.search(r"    if \(path === '/api/admin/vault-rekey' && method === 'POST'\) \{.*?\n    \}\n\n(?=    if \(path === '/api/admin/reveal')", t, re.S)
+              assert m, 'rekey endpoint not found'
+              t = t[:m.start()] + t[m.end():]
+              legacy_line = "const VAULT_KEY_LEGACY = 'skj-ccs-vault-2026';\n"
+              assert t.count(legacy_line) == 1
+              t = t.replace(legacy_line, '')
+              old_dec = """async function decryptPw(env, stored, login) {
+  if (!stored) return null;
+  if (!String(stored).startsWith('enc:')) return stored;
+  try {
+    const all = b64dec(String(stored).slice(4));
+    const key = await vaultKey(env);
+    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, key, all.slice(12));
+    return new TextDecoder().decode(pt);
+  } catch {}
+  try {
+    const all = b64dec(String(stored).slice(4));
+    const oldKey = await vaultKeyFrom(VAULT_KEY_LEGACY);
+    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, oldKey, all.slice(12));
+    const plain = new TextDecoder().decode(pt);
+    if (login) {
+      try { await env.CCS.put('vault:' + String(login).toLowerCase(), await encryptPw(env, plain)); } catch {}
+    }
+    return plain;
+  } catch { return null; }
+}"""
+              new_dec = """async function decryptPw(env, stored) {
+  if (!stored) return null;
+  if (!String(stored).startsWith('enc:')) return stored;
+  try {
+    const all = b64dec(String(stored).slice(4));
+    const key = await vaultKey(env);
+    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, key, all.slice(12));
+    return new TextDecoder().decode(pt);
+  } catch { return null; }
+}"""
+              assert t.count(old_dec) == 1
+              t = t.replace(old_dec, new_dec)
+              old_call = "decryptPw(env, await env.CCS.get('vault:' + u.username.toLowerCase()), u.username)"
+              assert t.count(old_call) == 1
+              t = t.replace(old_call, "decryptPw(env, await env.CCS.get('vault:' + u.username.toLowerCase()))")
+              assert 'skj-ccs-vault-2026' not in t
+              assert 'vault-rekey' not in t
+              assert 'VAULT_KEY_LEGACY' not in t
+          else:
+              raise SystemExit('bad phase ' + phase)
+
+          open('worker.js', 'w', encoding='utf-8').write(t)
+          print('patched', phase, len(t))
+          PY
+      - name: Syntax check
+        run: |
+          cp worker.js /tmp/w.mjs
+          node --check /tmp/w.mjs
+          echo SYNTAX_OK
+      - name: Commit and push
+        run: |
+          git config user.name "Janolo2456"
+          git config user.email "janwencel5@outlook.com"
+          git add worker.js
+          if [ "${{ inputs.phase }}" = "rekey" ]; then
+            MSG="Sejf hasel: klucz z sekretu VAULT_KEY + tymczasowy endpoint /api/admin/vault-rekey i fallback na stary seed"
+          else
+            MSG="Sejf hasel: usuniecie tymczasowego endpointu vault-rekey i starego seeda, klucz tylko z VAULT_KEY"
+          fi
+          git commit -m "$MSG"
+          git push
+      - name: Deploy
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: 5d7c6abd781d0cb4b3dbd3fed364b5a1
+          wranglerVersion: "4"
+          command: deploy
+      - name: Call rekey
+        if: inputs.phase == 'rekey'
+        run: |
+          sleep 5
+          code=$(curl -sS -o /tmp/login.json -w '%{http_code}' -c /tmp/c.txt -H 'content-type: application/json' -d '{"username":"Test1","passhash":"9c48055a3d96d66a6df8586705d5b60b850d3aa09f3977f22effdfaf2e2aeb73"}' https://ccs.skj-tech.online/api/login)
+          echo "login http=$code"
+          echo "rekey response:"
+          curl -sS -b /tmp/c.txt -X POST -H 'content-type: application/json' -d '{}' https://ccs.skj-tech.online/api/admin/vault-rekey
+          echo
+      - name: Verify finalize
+        if: inputs.phase == 'finalize'
+        run: |
+          sleep 5
+          curl -sS -o /tmp/login1.json -w 'login test1 http=%{http_code}\n' -c /tmp/c1.txt -H 'content-type: application/json' -d '{"username":"Test1","passhash":"9c48055a3d96d66a6df8586705d5b60b850d3aa09f3977f22effdfaf2e2aeb73"}' https://ccs.skj-tech.online/api/login
+          curl -sS -o /tmp/login2.json -w 'login test2 http=%{http_code}\n' -c /tmp/c2.txt -H 'content-type: application/json' -d '{"username":"Test2","passhash":"9c48055a3d96d66a6df8586705d5b60b850d3aa09f3977f22effdfaf2e2aeb73"}' https://ccs.skj-tech.online/api/login
+          curl -sS -o /tmp/reveal.json -w 'reveal http=%{http_code}\n' -b /tmp/c1.txt -H 'content-type: application/json' -d '{"passhash":"9c48055a3d96d66a6df8586705d5b60b850d3aa09f3977f22effdfaf2e2aeb73"}' https://ccs.skj-tech.online/api/admin/reveal
+          python3 - <<'PY2'
+          import json
+          try:
+              r = json.load(open('/tmp/reveal.json'))
+          except Exception as e:
+              print('reveal parse error', e); raise SystemExit(1)
+          users = r.get('users', [])
+          res = {u['username']: u.get('password') for u in users}
+          print('reveal ok:', r.get('ok'), 'users:', len(users))
+          print('test1 pw ok:', res.get('Test1') == '1tseT', 'test2 pw ok:', res.get('Test2') == '1tseT')
+          print('all non-null:', all(u.get('password') is not None for u in users))
+          print('usernames:', [u['username'] for u in users])
+          PY2
+          echo -n "old seed occurrences in worker.js: "
+          grep -c 'skj-ccs-vault-2026' worker.js || true
+          echo -n "vault-rekey occurrences in worker.js: "
+          grep -c 'vault-rekey' worker.js || true
