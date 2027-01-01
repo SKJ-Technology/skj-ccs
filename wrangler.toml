@@ -7,6 +7,11 @@ workers_dev = true
 binding = "CCS"
 id = "6febbdf545044a3cb8aa7a17f2ea9be7"
 
+[[d1_databases]]
+binding = "DB"
+database_name = "skj-ccs"
+database_id = "d4869d98-8927-4b12-9f09-60a1b8638c98"
+
 [[routes]]
 pattern = "ccs.skj-tech.online"
 custom_domain = true
