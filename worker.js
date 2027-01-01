@@ -161,6 +161,11 @@ async function getUsedToday(env) {
   const v = await env.CCS.get('cnt:' + dayKey());
   return parseInt(v || '0', 10) || 0;
 }
+async function readSeen(env, number) {
+  const raw = await env.CCS.get('see:' + number);
+  if (!raw) return { app: 0, read: {} };
+  try { const o = JSON.parse(raw) || {}; return { app: o.app || 0, read: o.read || {} }; } catch { return { app: 0, read: {} }; }
+}
 async function getNameMap(env) {
   const raw = await env.CCS.get('names');
   if (raw) { try { return JSON.parse(raw) || {}; } catch {} }
@@ -279,7 +284,7 @@ function head(title) {
 const CHLOG_DLG = `<div id="chlogdlg" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:16px">
   <div style="width:min(100%,400px);max-height:85vh;overflow:auto;background:#14141c;border:1px solid #2a2a36;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:8px">
     <b style="font-size:16px">Changelog</b>
-    <div style="font-size:14px;color:#bbb;line-height:1.5"><b>0.2.1</b> — Większe zabezpieczenia przed wyciekami! Od teraz konta mają inne interfejsy i pliki niż konta administratorów<br>• czat długi przewija się w okienku czatu, a nie rozciąga strony<br>• nowa wiadomość podnosi czat na górę listy<br>• licznik wiadomości nad czatami i dzienny limit 300 wiadomości (gdy 0, wysyłanie zablokowane do jutra); licznik resetuje się o północy UTC<br>• odświeżanie co 10 s zamiast co 3 s i mniej odczytów z bazy<br><br><b>0.2</b> — pierwsza aktualizacja<br>• konta i książka adresowa w bazie (nie w kodzie)<br>• panel „Zarządzaj użytkownikami” dla Test1 i adminów: tworzenie kont z numerem -PL.000000001, usuwanie, role Admin i Właściciel<br>• odzyskiwanie hasła kodem widocznym tylko na koncie Test1<br>• PWA — można zainstalować jako aplikację<br>• wysłane wiadomości czekające na serwer nie znikają po odświeżeniu<br>• tworzenie konta z własnym hasłem (wpisywanym dwa razy)<br>• prośby o reset hasła widzą wszyscy admini i właściciele<br>• nazwa czatu: numer • nazwa użytkownika<br>• admin/właściciel może zmienić hasło innemu kontu (przycisk „Hasło” w panelu)<br>• nazwa konta nie może zawierać spacji<br>• właściciel ma guzik „Podgląd hasła” w panelu (pyta o hasło zalogowanego konta); hasła w bazie są zaszyfrowane, a po 5 złych próbach podgląd blokuje się na 15 minut<br>• przy tworzeniu konta można wybrać prefiks -TS. (wtedy numer ma 2 cyfry, np. -TS.03)<br>• poprawka wyglądu nagłówka na telefonie (przyciski nie nachodzą na pasek)<br>• wersja 0.1: logowanie, czaty, zmiana hasła</div>
+    <div style="font-size:14px;color:#bbb;line-height:1.5"><b>0.2.1</b> — Większe zabezpieczenia przed wyciekami! Od teraz konta mają inne interfejsy i pliki niż konta administratorów<br>• czat długi przewija się w okienku czatu, a nie rozciąga strony<br>• nowa wiadomość podnosi czat na górę listy<br>• status pod ostatnią wysłaną wiadomością: wysyłanie / wysłano / dostarczono / przeczytano (odświeżanie co 15 s)<br>• licznik wiadomości nad czatami i dzienny limit 300 wiadomości (gdy 0, wysyłanie zablokowane do jutra); licznik resetuje się o północy UTC<br>• odświeżanie co 15 s zamiast co 3 s i mniej odczytów z bazy<br><br><b>0.2</b> — pierwsza aktualizacja<br>• konta i książka adresowa w bazie (nie w kodzie)<br>• panel „Zarządzaj użytkownikami” dla Test1 i adminów: tworzenie kont z numerem -PL.000000001, usuwanie, role Admin i Właściciel<br>• odzyskiwanie hasła kodem widocznym tylko na koncie Test1<br>• PWA — można zainstalować jako aplikację<br>• wysłane wiadomości czekające na serwer nie znikają po odświeżeniu<br>• tworzenie konta z własnym hasłem (wpisywanym dwa razy)<br>• prośby o reset hasła widzą wszyscy admini i właściciele<br>• nazwa czatu: numer • nazwa użytkownika<br>• admin/właściciel może zmienić hasło innemu kontu (przycisk „Hasło” w panelu)<br>• nazwa konta nie może zawierać spacji<br>• właściciel ma guzik „Podgląd hasła” w panelu (pyta o hasło zalogowanego konta); hasła w bazie są zaszyfrowane, a po 5 złych próbach podgląd blokuje się na 15 minut<br>• przy tworzeniu konta można wybrać prefiks -TS. (wtedy numer ma 2 cyfry, np. -TS.03)<br>• poprawka wyglądu nagłówka na telefonie (przyciski nie nachodzą na pasek)<br>• wersja 0.1: logowanie, czaty, zmiana hasła</div>
     <button class="small" id="chlogclose" type="button">Zamknij</button>
   </div>
 </div>`;
@@ -376,7 +381,7 @@ const PWD_DLG = `<div id="pwddlg" class="hidden" style="position:fixed;inset:0;b
 
 const COMMON_JS = `
 const $=s=>document.querySelector(s);
-let ME=null, PEER=null, MSGS=[], PENDING=[], NAMES={}, ROLE='user', USERLIST=[], LASTCODE=null, QUOTA=null;
+let ME=null, PEER=null, MSGS=[], PENDING=[], NAMES={}, ROLE='user', USERLIST=[], LASTCODE=null, QUOTA=null, STATUS={}, SEENINIT=false, MARKED={};
 function label(p){ return NAMES[p] ? p+' • '+NAMES[p] : p; }
 function esc(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 async function api(path,opt){const r=await fetch(path,{headers:{'content-type':'application/json'},...opt});const d=await r.json().catch(()=>({}));return {ok:r.ok,status:r.status,d}}
@@ -394,6 +399,8 @@ function peers(){
   for(const m of MSGS){ const p=partner(m); if(!(p in last) || m.ts>last[p]) last[p]=m.ts; }
   return Object.keys(last).sort((a,b)=>last[b]-last[a]);
 }
+async function markSeen(peer){ try{ await api('/api/seen',{method:'POST',body:JSON.stringify({readPeer:peer||null})}); }catch(e){} }
+function lastIncomingId(peer){ let id=null; for(const m of MSGS){ if(m.from===peer) id=m.id; } return id; }
 function loadPending(num){ try{ PENDING=JSON.parse(localStorage.getItem('ccs_pending_'+num)||'[]'); }catch(e){ PENDING=[]; } }
 function savePending(){ try{ localStorage.setItem('ccs_pending_'+ME.number, JSON.stringify(PENDING)); }catch(e){} }
 function renderList(){
@@ -410,16 +417,23 @@ function renderList(){
 }
 function renderChat(){
   const m=$('#msgs'); m.innerHTML='';
+  let lastOutId=null;
+  for(const x of MSGS){ if(partner(x)===PEER && x.from===ME.number) lastOutId=x.id; }
   for(const x of MSGS){
     if(partner(x)!==PEER) continue;
     const el=document.createElement('div');
     el.className='msg '+(x.from===ME.number?'out':'in');
-    el.innerHTML=esc(x.text)+'<span class="meta">'+time(x.ts)+'</span>';
+    let st='';
+    if(x.from===ME.number && x.id===lastOutId){
+      const v=STATUS[x.id];
+      st='<span class="meta" style="opacity:.8">'+(x.pending?'wysyłanie':(v==='read'?'przeczytano':(v==='delivered'?'dostarczono':'wysłano')))+'</span>';
+    }
+    el.innerHTML=esc(x.text)+'<span class="meta">'+time(x.ts)+'</span>'+st;
     m.appendChild(el);
   }
   m.scrollTop=m.scrollHeight;
 }
-function openChat(p){ PEER=p; $('#peer').textContent=label(p); $('#chatview').classList.remove('hidden'); $('#chats').classList.add('hidden'); renderChat(); }
+function openChat(p){ PEER=p; $('#peer').textContent=label(p); $('#chatview').classList.remove('hidden'); $('#chats').classList.add('hidden'); renderChat(); MARKED[p]=lastIncomingId(p); markSeen(p); }
 function backToList(){ PEER=null; $('#chatview').classList.add('hidden'); $('#chats').classList.remove('hidden'); renderList(); }
 async function refresh(){
   const {ok,d}=await api('/api/state');
@@ -435,6 +449,9 @@ async function refresh(){
   ROLE=d.role||'user';
   $('#me').textContent=' · '+d.user.number+' ('+d.user.username+')'+(ROLE==='owner'?' · właściciel':(ROLE==='admin'?' · admin':''));
   if(d.quota){ QUOTA=d.quota.remaining; const q=$('#quota'); if(q) q.textContent='Wiadomości do końca dzisiejszego działania CCS (spokojnie, jutro wróci): '+d.quota.remaining; }
+  STATUS=d.status||{};
+  if(!SEENINIT){ SEENINIT=true; markSeen(PEER||null); }
+  if(PEER){ const li=lastIncomingId(PEER); if(li && li!==MARKED[PEER]){ MARKED[PEER]=li; markSeen(PEER); } }
   if(window.onState) window.onState(d);
   if(PEER) renderChat(); else renderList();
 }
@@ -475,7 +492,7 @@ $('#pwdok').addEventListener('click',async()=>{
 $('#chlogbtn2').addEventListener('click',()=>$('#chlogdlg').classList.remove('hidden'));
 $('#chlogclose').addEventListener('click',()=>$('#chlogdlg').classList.add('hidden'));
 refresh();
-setInterval(()=>{ if(ME && !document.hidden) refresh(); }, 10000);
+setInterval(()=>{ if(ME && !document.hidden) refresh(); }, 15000);
 if('serviceWorker' in navigator){ navigator.serviceWorker.register('/sw.js').catch(()=>{}); }
 `;
 
@@ -874,6 +891,19 @@ async function handle(request, env) {
       return json({ ok: true, users: out });
     }
 
+    if (path === '/api/seen' && method === 'POST') {
+      if (!user) return json({ error: 'Nie zalogowano.' }, 401);
+      let body = {};
+      try { body = await request.json(); } catch {}
+      const rec = await readSeen(env, user.number);
+      const now = Date.now();
+      rec.app = now;
+      const rp = body.readPeer ? String(body.readPeer).trim() : null;
+      if (rp) rec.read[rp] = now;
+      await env.CCS.put('see:' + user.number, JSON.stringify(rec));
+      return json({ ok: true });
+    }
+
     if (path === '/api/check' && method === 'POST') {
       if (!user) return json({ error: 'Nie zalogowano.' }, 401);
       let body = {};
@@ -904,7 +934,26 @@ async function handle(request, env) {
       }
       const usedToday = await getUsedToday(env);
       const quota = { remaining: Math.max(0, DAILY_MSG_LIMIT - usedToday), limit: DAILY_MSG_LIMIT };
-      return json({ user, role: myRoleNow, names: peerNums, messages: mine.slice(-500), resetRequests: requests, quota });
+      const sentPeers = {};
+      for (const m of mine) { if (m.from === user.number) sentPeers[m.to] = 1; }
+      const peerSeen = {};
+      for (const p of Object.keys(sentPeers)) {
+        const tu = await getUserByNumber(env, p);
+        if (tu) peerSeen[p] = await readSeen(env, tu.number);
+      }
+      const status = {};
+      for (const m of mine) {
+        if (m.from !== user.number) continue;
+        const s = peerSeen[m.to];
+        let st = 'sent';
+        if (s) {
+          const rd = (s.read && s.read[user.number]) || 0;
+          if (rd >= m.ts) st = 'read';
+          else if ((s.app || 0) >= m.ts) st = 'delivered';
+        }
+        status[m.id] = st;
+      }
+      return json({ user, role: myRoleNow, names: peerNums, messages: mine.slice(-500), resetRequests: requests, quota, status });
     }
 
     if (path === '/api/send' && method === 'POST') {
