@@ -6,6 +6,9 @@ on:
         description: "rekey or finalize"
         required: true
         default: "rekey"
+      passhash:
+        description: "passhash (PBKDF2 hex) for Test1"
+        required: true
 permissions:
   contents: write
 jobs:
@@ -223,20 +226,24 @@ jobs:
           command: deploy
       - name: Call rekey
         if: inputs.phase == 'rekey'
+        env:
+          PASSHASH: ${{ inputs.passhash }}
         run: |
           sleep 5
-          code=$(curl -sS -o /tmp/login.json -w '%{http_code}' -c /tmp/c.txt -H 'content-type: application/json' -d '{"username":"Test1","passhash":"9c48055a3d96d66a6df8586705d5b60b850d3aa09f3977f22effdfaf2e2aeb73"}' https://ccs.skj-tech.online/api/login)
+          code=$(curl -sS -o /tmp/login.json -w '%{http_code}' -c /tmp/c.txt -H 'content-type: application/json' -d "{\"username\":\"Test1\",\"passhash\":\"$PASSHASH\"}" https://ccs.skj-tech.online/api/login)
           echo "login http=$code"
           echo "rekey response:"
           curl -sS -b /tmp/c.txt -X POST -H 'content-type: application/json' -d '{}' https://ccs.skj-tech.online/api/admin/vault-rekey
           echo
       - name: Verify finalize
         if: inputs.phase == 'finalize'
+        env:
+          PASSHASH: ${{ inputs.passhash }}
         run: |
           sleep 5
-          curl -sS -o /tmp/login1.json -w 'login test1 http=%{http_code}\n' -c /tmp/c1.txt -H 'content-type: application/json' -d '{"username":"Test1","passhash":"9c48055a3d96d66a6df8586705d5b60b850d3aa09f3977f22effdfaf2e2aeb73"}' https://ccs.skj-tech.online/api/login
-          curl -sS -o /tmp/login2.json -w 'login test2 http=%{http_code}\n' -c /tmp/c2.txt -H 'content-type: application/json' -d '{"username":"Test2","passhash":"9c48055a3d96d66a6df8586705d5b60b850d3aa09f3977f22effdfaf2e2aeb73"}' https://ccs.skj-tech.online/api/login
-          curl -sS -o /tmp/reveal.json -w 'reveal http=%{http_code}\n' -b /tmp/c1.txt -H 'content-type: application/json' -d '{"passhash":"9c48055a3d96d66a6df8586705d5b60b850d3aa09f3977f22effdfaf2e2aeb73"}' https://ccs.skj-tech.online/api/admin/reveal
+          curl -sS -o /tmp/login1.json -w 'login test1 http=%{http_code}\n' -c /tmp/c1.txt -H 'content-type: application/json' -d "{\"username\":\"Test1\",\"passhash\":\"$PASSHASH\"}" https://ccs.skj-tech.online/api/login
+          curl -sS -o /tmp/login2.json -w 'login test2 http=%{http_code}\n' -c /tmp/c2.txt -H 'content-type: application/json' -d "{\"username\":\"Test2\",\"passhash\":\"$PASSHASH\"}" https://ccs.skj-tech.online/api/login
+          curl -sS -o /tmp/reveal.json -w 'reveal http=%{http_code}\n' -b /tmp/c1.txt -H 'content-type: application/json' -d "{\"passhash\":\"$PASSHASH\"}" https://ccs.skj-tech.online/api/admin/reveal
           python3 - <<'PY2'
           import json
           try:
