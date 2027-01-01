@@ -24,71 +24,71 @@ jobs:
 
           if phase == 'rekey':
               old_key_block = """const VAULT_KEY_SEED = 'skj-ccs-vault-2026';
-async function vaultKey() {
-  const raw = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(VAULT_KEY_SEED));
-  return crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
-}"""
+          async function vaultKey() {
+            const raw = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(VAULT_KEY_SEED));
+            return crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+          }"""
               new_key_block = """const VAULT_KEY_LEGACY = 'skj-ccs-vault-2026';
-async function vaultKeyFrom(seed) {
-  const raw = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(seed));
-  return crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
-}
-async function vaultKey(env) {
-  if (!env.VAULT_KEY) throw new Error('Brak sekretu VAULT_KEY');
-  return vaultKeyFrom(env.VAULT_KEY);
-}"""
+          async function vaultKeyFrom(seed) {
+            const raw = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(seed));
+            return crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+          }
+          async function vaultKey(env) {
+            if (!env.VAULT_KEY) throw new Error('Brak sekretu VAULT_KEY');
+            return vaultKeyFrom(env.VAULT_KEY);
+          }"""
               assert t.count(old_key_block) == 1
               t = t.replace(old_key_block, new_key_block)
 
               old_enc = """async function encryptPw(pw) {
-  const key = await vaultKey();
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(pw)));
-  const all = new Uint8Array(12 + ct.length);
-  all.set(iv, 0); all.set(ct, 12);
-  return 'enc:' + b64enc(all);
-}"""
+            const key = await vaultKey();
+            const iv = crypto.getRandomValues(new Uint8Array(12));
+            const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(pw)));
+            const all = new Uint8Array(12 + ct.length);
+            all.set(iv, 0); all.set(ct, 12);
+            return 'enc:' + b64enc(all);
+          }"""
               new_enc = """async function encryptPw(env, pw) {
-  const key = await vaultKey(env);
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(pw)));
-  const all = new Uint8Array(12 + ct.length);
-  all.set(iv, 0); all.set(ct, 12);
-  return 'enc:' + b64enc(all);
-}"""
+            const key = await vaultKey(env);
+            const iv = crypto.getRandomValues(new Uint8Array(12));
+            const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(pw)));
+            const all = new Uint8Array(12 + ct.length);
+            all.set(iv, 0); all.set(ct, 12);
+            return 'enc:' + b64enc(all);
+          }"""
               assert t.count(old_enc) == 1
               t = t.replace(old_enc, new_enc)
 
               old_dec = """async function decryptPw(stored) {
-  if (!stored) return null;
-  if (!String(stored).startsWith('enc:')) return stored;
-  try {
-    const all = b64dec(String(stored).slice(4));
-    const key = await vaultKey();
-    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, key, all.slice(12));
-    return new TextDecoder().decode(pt);
-  } catch { return null; }
-}"""
+            if (!stored) return null;
+            if (!String(stored).startsWith('enc:')) return stored;
+            try {
+              const all = b64dec(String(stored).slice(4));
+              const key = await vaultKey();
+              const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, key, all.slice(12));
+              return new TextDecoder().decode(pt);
+            } catch { return null; }
+          }"""
               new_dec = """async function decryptPw(env, stored, login) {
-  if (!stored) return null;
-  if (!String(stored).startsWith('enc:')) return stored;
-  try {
-    const all = b64dec(String(stored).slice(4));
-    const key = await vaultKey(env);
-    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, key, all.slice(12));
-    return new TextDecoder().decode(pt);
-  } catch {}
-  try {
-    const all = b64dec(String(stored).slice(4));
-    const oldKey = await vaultKeyFrom(VAULT_KEY_LEGACY);
-    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, oldKey, all.slice(12));
-    const plain = new TextDecoder().decode(pt);
-    if (login) {
-      try { await env.CCS.put('vault:' + String(login).toLowerCase(), await encryptPw(env, plain)); } catch {}
-    }
-    return plain;
-  } catch { return null; }
-}"""
+            if (!stored) return null;
+            if (!String(stored).startsWith('enc:')) return stored;
+            try {
+              const all = b64dec(String(stored).slice(4));
+              const key = await vaultKey(env);
+              const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, key, all.slice(12));
+              return new TextDecoder().decode(pt);
+            } catch {}
+            try {
+              const all = b64dec(String(stored).slice(4));
+              const oldKey = await vaultKeyFrom(VAULT_KEY_LEGACY);
+              const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, oldKey, all.slice(12));
+              const plain = new TextDecoder().decode(pt);
+              if (login) {
+                try { await env.CCS.put('vault:' + String(login).toLowerCase(), await encryptPw(env, plain)); } catch {}
+              }
+              return plain;
+            } catch { return null; }
+          }"""
               assert t.count(old_dec) == 1
               t = t.replace(old_dec, new_dec)
 
@@ -102,46 +102,46 @@ async function vaultKey(env) {
                   t = t.replace(a, b)
 
               rekey = """    if (path === '/api/admin/vault-rekey' && method === 'POST') {
-      if (!user || myRole !== 'owner') return json({ error: 'Brak dostępu.' }, 403);
-      if (!env.VAULT_KEY) return json({ error: 'Brak sekretu VAULT_KEY.' }, 500);
-      const newKey = await vaultKey(env);
-      const oldKey = await vaultKeyFrom(VAULT_KEY_LEGACY);
-      const keyNames = new Set();
-      for (const n of await getIndex(env)) keyNames.add('vault:' + String(n).toLowerCase());
-      try {
-        let cursor;
-        do {
-          const page = await env.CCS.list({ prefix: 'vault:', cursor });
-          for (const k of (page.keys || [])) keyNames.add(k.name);
-          cursor = page.list_complete ? undefined : page.cursor;
-        } while (cursor);
-      } catch {}
-      let converted = 0, already = 0, failed = 0, missing = 0;
-      for (const keyName of keyNames) {
-        const stored = await env.CCS.get(keyName);
-        if (!stored) { missing++; continue; }
-        if (!String(stored).startsWith('enc:')) { already++; continue; }
-        let okNew = false;
-        try {
-          const all = b64dec(String(stored).slice(4));
-          await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, newKey, all.slice(12));
-          okNew = true;
-        } catch { okNew = false; }
-        if (okNew) { already++; continue; }
-        let oldPt = null;
-        try {
-          const all = b64dec(String(stored).slice(4));
-          const buf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, oldKey, all.slice(12));
-          oldPt = new TextDecoder().decode(buf);
-        } catch { oldPt = null; }
-        if (oldPt === null) { failed++; continue; }
-        await env.CCS.put(keyName, await encryptPw(env, oldPt));
-        converted++;
-      }
-      return json({ ok: true, total: keyNames.size, converted, already, failed, missing });
-    }
+                if (!user || myRole !== 'owner') return json({ error: 'Brak dostępu.' }, 403);
+                if (!env.VAULT_KEY) return json({ error: 'Brak sekretu VAULT_KEY.' }, 500);
+                const newKey = await vaultKey(env);
+                const oldKey = await vaultKeyFrom(VAULT_KEY_LEGACY);
+                const keyNames = new Set();
+                for (const n of await getIndex(env)) keyNames.add('vault:' + String(n).toLowerCase());
+                try {
+                  let cursor;
+                  do {
+                    const page = await env.CCS.list({ prefix: 'vault:', cursor });
+                    for (const k of (page.keys || [])) keyNames.add(k.name);
+                    cursor = page.list_complete ? undefined : page.cursor;
+                  } while (cursor);
+                } catch {}
+                let converted = 0, already = 0, failed = 0, missing = 0;
+                for (const keyName of keyNames) {
+                  const stored = await env.CCS.get(keyName);
+                  if (!stored) { missing++; continue; }
+                  if (!String(stored).startsWith('enc:')) { already++; continue; }
+                  let okNew = false;
+                  try {
+                    const all = b64dec(String(stored).slice(4));
+                    await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, newKey, all.slice(12));
+                    okNew = true;
+                  } catch { okNew = false; }
+                  if (okNew) { already++; continue; }
+                  let oldPt = null;
+                  try {
+                    const all = b64dec(String(stored).slice(4));
+                    const buf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, oldKey, all.slice(12));
+                    oldPt = new TextDecoder().decode(buf);
+                  } catch { oldPt = null; }
+                  if (oldPt === null) { failed++; continue; }
+                  await env.CCS.put(keyName, await encryptPw(env, oldPt));
+                  converted++;
+                }
+                return json({ ok: true, total: keyNames.size, converted, already, failed, missing });
+              }
 
-"""
+          """
               anchor = "    if (path === '/api/admin/reveal' && method === 'POST') {"
               assert t.count(anchor) == 1
               t = t.replace(anchor, rekey + anchor)
@@ -154,35 +154,35 @@ async function vaultKey(env) {
               assert t.count(legacy_line) == 1
               t = t.replace(legacy_line, '')
               old_dec = """async function decryptPw(env, stored, login) {
-  if (!stored) return null;
-  if (!String(stored).startsWith('enc:')) return stored;
-  try {
-    const all = b64dec(String(stored).slice(4));
-    const key = await vaultKey(env);
-    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, key, all.slice(12));
-    return new TextDecoder().decode(pt);
-  } catch {}
-  try {
-    const all = b64dec(String(stored).slice(4));
-    const oldKey = await vaultKeyFrom(VAULT_KEY_LEGACY);
-    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, oldKey, all.slice(12));
-    const plain = new TextDecoder().decode(pt);
-    if (login) {
-      try { await env.CCS.put('vault:' + String(login).toLowerCase(), await encryptPw(env, plain)); } catch {}
-    }
-    return plain;
-  } catch { return null; }
-}"""
+            if (!stored) return null;
+            if (!String(stored).startsWith('enc:')) return stored;
+            try {
+              const all = b64dec(String(stored).slice(4));
+              const key = await vaultKey(env);
+              const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, key, all.slice(12));
+              return new TextDecoder().decode(pt);
+            } catch {}
+            try {
+              const all = b64dec(String(stored).slice(4));
+              const oldKey = await vaultKeyFrom(VAULT_KEY_LEGACY);
+              const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, oldKey, all.slice(12));
+              const plain = new TextDecoder().decode(pt);
+              if (login) {
+                try { await env.CCS.put('vault:' + String(login).toLowerCase(), await encryptPw(env, plain)); } catch {}
+              }
+              return plain;
+            } catch { return null; }
+          }"""
               new_dec = """async function decryptPw(env, stored) {
-  if (!stored) return null;
-  if (!String(stored).startsWith('enc:')) return stored;
-  try {
-    const all = b64dec(String(stored).slice(4));
-    const key = await vaultKey(env);
-    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, key, all.slice(12));
-    return new TextDecoder().decode(pt);
-  } catch { return null; }
-}"""
+            if (!stored) return null;
+            if (!String(stored).startsWith('enc:')) return stored;
+            try {
+              const all = b64dec(String(stored).slice(4));
+              const key = await vaultKey(env);
+              const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, key, all.slice(12));
+              return new TextDecoder().decode(pt);
+            } catch { return null; }
+          }"""
               assert t.count(old_dec) == 1
               t = t.replace(old_dec, new_dec)
               old_call = "decryptPw(env, await env.CCS.get('vault:' + u.username.toLowerCase()), u.username)"
