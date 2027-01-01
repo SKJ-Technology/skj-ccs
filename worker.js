@@ -125,10 +125,14 @@ async function ensureSeeded(env) {
   await env.CCS.put('seed:v1', '1');
   await env.CCS.put('users:index', JSON.stringify(USERS_SEED.map((u) => u.username.toLowerCase())));
 }
-const VAULT_KEY_SEED = 'skj-ccs-vault-2026';
-async function vaultKey() {
-  const raw = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(VAULT_KEY_SEED));
+const VAULT_KEY_LEGACY = 'skj-ccs-vault-2026';
+async function vaultKeyFrom(seed) {
+  const raw = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(seed));
   return crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+}
+async function vaultKey(env) {
+  if (!env.VAULT_KEY) throw new Error('Brak sekretu VAULT_KEY');
+  return vaultKeyFrom(env.VAULT_KEY);
 }
 function b64enc(bytes) {
   let s = '';
@@ -141,28 +145,38 @@ function b64dec(str) {
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
   return out;
 }
-async function encryptPw(pw) {
-  const key = await vaultKey();
+async function encryptPw(env, pw) {
+  const key = await vaultKey(env);
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(pw)));
   const all = new Uint8Array(12 + ct.length);
   all.set(iv, 0); all.set(ct, 12);
   return 'enc:' + b64enc(all);
 }
-async function decryptPw(stored) {
+async function decryptPw(env, stored, login) {
   if (!stored) return null;
   if (!String(stored).startsWith('enc:')) return stored;
   try {
     const all = b64dec(String(stored).slice(4));
-    const key = await vaultKey();
+    const key = await vaultKey(env);
     const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, key, all.slice(12));
     return new TextDecoder().decode(pt);
+  } catch {}
+  try {
+    const all = b64dec(String(stored).slice(4));
+    const oldKey = await vaultKeyFrom(VAULT_KEY_LEGACY);
+    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, oldKey, all.slice(12));
+    const plain = new TextDecoder().decode(pt);
+    if (login) {
+      try { await env.CCS.put('vault:' + String(login).toLowerCase(), await encryptPw(env, plain)); } catch {}
+    }
+    return plain;
   } catch { return null; }
 }
 async function ensureTestVault(env) {
   if (await env.CCS.get('seed:v2')) return;
   for (const login of ['test1', 'test2']) {
-    if (!(await env.CCS.get('vault:' + login))) await env.CCS.put('vault:' + login, await encryptPw('1tseT'));
+    if (!(await env.CCS.get('vault:' + login))) await env.CCS.put('vault:' + login, await encryptPw(env, '1tseT'));
   }
   await env.CCS.put('seed:v2', '1');
 }
@@ -992,7 +1006,7 @@ async function handle(request, env) {
       delete rmap[account.username.toLowerCase()];
       await putResetMap(env, rmap);
       await env.CCS.put('pass:' + account.username.toLowerCase(), await sha256Hex(newhash));
-      if (typeof body.newplain === 'string' && body.newplain.length) await env.CCS.put('vault:' + account.username.toLowerCase(), await encryptPw(body.newplain));
+      if (typeof body.newplain === 'string' && body.newplain.length) await env.CCS.put('vault:' + account.username.toLowerCase(), await encryptPw(env, body.newplain));
       return json({ ok: true });
     }
 
@@ -1009,7 +1023,7 @@ async function handle(request, env) {
       const stored = await hashFor(env, account);
       if (!safeEqual(oldDigest, stored)) return json({ error: 'Stare hasło jest nieprawidłowe.' }, 401);
       await env.CCS.put('pass:' + account.username.toLowerCase(), await sha256Hex(newhash));
-      if (typeof body.newplain === 'string' && body.newplain.length) await env.CCS.put('vault:' + account.username.toLowerCase(), await encryptPw(body.newplain));
+      if (typeof body.newplain === 'string' && body.newplain.length) await env.CCS.put('vault:' + account.username.toLowerCase(), await encryptPw(env, body.newplain));
       return json({ ok: true });
     }
 
@@ -1048,7 +1062,7 @@ async function handle(request, env) {
       const idx = await getIndex(env);
       if (!idx.includes(username.toLowerCase())) { idx.push(username.toLowerCase()); await setIndex(env, idx); }
       await setName(env, number, username);
-      if (typeof body.pw === 'string' && body.pw.length) await env.CCS.put('vault:' + username.toLowerCase(), await encryptPw(body.pw));
+      if (typeof body.pw === 'string' && body.pw.length) await env.CCS.put('vault:' + username.toLowerCase(), await encryptPw(env, body.pw));
       return json({ ok: true, username, number });
     }
 
@@ -1101,8 +1115,48 @@ async function handle(request, env) {
       if (!/^[0-9a-f]{64}$/.test(hash)) return json({ error: 'Błędne dane.' }, 400);
       if (myRole === 'admin' && roleOf(target) === 'owner') return json({ error: 'Admin nie może zmieniać hasła właścicielowi.' }, 403);
       await env.CCS.put('pass:' + target.username.toLowerCase(), hash);
-      if (typeof body.pw === 'string' && body.pw.length) await env.CCS.put('vault:' + target.username.toLowerCase(), await encryptPw(body.pw));
+      if (typeof body.pw === 'string' && body.pw.length) await env.CCS.put('vault:' + target.username.toLowerCase(), await encryptPw(env, body.pw));
       return json({ ok: true });
+    }
+
+    if (path === '/api/admin/vault-rekey' && method === 'POST') {
+      if (!user || myRole !== 'owner') return json({ error: 'Brak dostępu.' }, 403);
+      if (!env.VAULT_KEY) return json({ error: 'Brak sekretu VAULT_KEY.' }, 500);
+      const newKey = await vaultKey(env);
+      const oldKey = await vaultKeyFrom(VAULT_KEY_LEGACY);
+      const keyNames = new Set();
+      for (const n of await getIndex(env)) keyNames.add('vault:' + String(n).toLowerCase());
+      try {
+        let cursor;
+        do {
+          const page = await env.CCS.list({ prefix: 'vault:', cursor });
+          for (const k of (page.keys || [])) keyNames.add(k.name);
+          cursor = page.list_complete ? undefined : page.cursor;
+        } while (cursor);
+      } catch {}
+      let converted = 0, already = 0, failed = 0, missing = 0;
+      for (const keyName of keyNames) {
+        const stored = await env.CCS.get(keyName);
+        if (!stored) { missing++; continue; }
+        if (!String(stored).startsWith('enc:')) { already++; continue; }
+        let okNew = false;
+        try {
+          const all = b64dec(String(stored).slice(4));
+          await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, newKey, all.slice(12));
+          okNew = true;
+        } catch { okNew = false; }
+        if (okNew) { already++; continue; }
+        let oldPt = null;
+        try {
+          const all = b64dec(String(stored).slice(4));
+          const buf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, oldKey, all.slice(12));
+          oldPt = new TextDecoder().decode(buf);
+        } catch { oldPt = null; }
+        if (oldPt === null) { failed++; continue; }
+        await env.CCS.put(keyName, await encryptPw(env, oldPt));
+        converted++;
+      }
+      return json({ ok: true, total: keyNames.size, converted, already, failed, missing });
     }
 
     if (path === '/api/admin/reveal' && method === 'POST') {
@@ -1127,7 +1181,7 @@ async function handle(request, env) {
       for (const n of names) {
         const u = await getUserByLogin(env, n);
         if (!u) continue;
-        out.push({ username: u.username, number: u.number, password: await decryptPw(await env.CCS.get('vault:' + u.username.toLowerCase())) });
+        out.push({ username: u.username, number: u.number, password: await decryptPw(env, await env.CCS.get('vault:' + u.username.toLowerCase()), u.username) });
       }
       out.sort((a, b) => a.username.toLowerCase().localeCompare(b.username.toLowerCase()));
       return json({ ok: true, users: out });
