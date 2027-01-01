@@ -3,7 +3,7 @@ const ITER = 150000;
 const TTL = 172800; // 2 dni
 const DAILY_MSG_LIMIT = 300;
 // hash = sha256(pbkdf2-sha256(hasło, SALT, 150000))
-// konta i książka adresowa w KV (user:<login>, number:<numer>); wiadomości w skrzynkach box:<numer>
+// konta w KV (user:<login>, number:<numer>); wiadomości, licznik dnia, seen i nazwy w D1 (env.DB)
 const USERS_SEED = [
   { username: 'Test1', number: '-TS.01', hash: '9c48055a3d96d66a6df8586705d5b60b850d3aa09f3977f22effdfaf2e2aeb73' },
   { username: 'Test2', number: '-TS.02', hash: '9c48055a3d96d66a6df8586705d5b60b850d3aa09f3977f22effdfaf2e2aeb73' },
@@ -64,8 +64,6 @@ async function ensureSeeded(env) {
   }
   await env.CCS.put('seed:v1', '1');
   await env.CCS.put('users:index', JSON.stringify(USERS_SEED.map((u) => u.username.toLowerCase())));
-  const nm = {}; for (const u of USERS_SEED) nm[u.number] = u.username;
-  await env.CCS.put('names', JSON.stringify(nm));
 }
 const VAULT_KEY_SEED = 'skj-ccs-vault-2026';
 async function vaultKey() {
@@ -108,35 +106,52 @@ async function ensureTestVault(env) {
   }
   await env.CCS.put('seed:v2', '1');
 }
+let dbReady = false;
+async function ensureDb(env) {
+  if (dbReady) return;
+  await env.DB.batch([
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS messages(id TEXT PRIMARY KEY, from_num TEXT, to_num TEXT, text TEXT, ts INTEGER)'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS daily(day TEXT PRIMARY KEY, used INTEGER)'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS seen(number TEXT PRIMARY KEY, app INTEGER, read_json TEXT)'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS names(number TEXT PRIMARY KEY, username TEXT)'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS mig(flag TEXT PRIMARY KEY)'),
+    env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_messages_from ON messages(from_num, ts)'),
+    env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_messages_to ON messages(to_num, ts)'),
+  ]);
+  dbReady = true;
+}
 async function readBox(env, number) {
-  const raw = await env.CCS.get('box:' + number);
-  if (!raw) return [];
-  try { return JSON.parse(raw) || []; } catch { return []; }
+  const r = await env.DB.prepare('SELECT id, from_num, to_num, text, ts FROM messages WHERE from_num = ? OR to_num = ? ORDER BY ts DESC LIMIT 500').bind(number, number).all();
+  return (r.results || []).slice().reverse().map((m) => ({ id: m.id, from: m.from_num, to: m.to_num, text: m.text, ts: m.ts }));
 }
 async function putBox(env, number, arr) {
-  await env.CCS.put('box:' + number, JSON.stringify(arr.slice(-500)));
+  const list = (arr || []).filter((m) => m && m.id);
+  for (let i = 0; i < list.length; i += 40) {
+    const batch = list.slice(i, i + 40).map((m) => env.DB.prepare('INSERT OR IGNORE INTO messages(id, from_num, to_num, text, ts) VALUES (?, ?, ?, ?, ?)').bind(String(m.id), String(m.from || ''), String(m.to || ''), String(m.text || ''), Number(m.ts) || 0));
+    await env.DB.batch(batch);
+  }
 }
 async function addToBox(env, number, msg) {
-  const arr = await readBox(env, number);
-  if (arr.some((m) => m.id === msg.id)) return;
-  arr.push(msg);
-  arr.sort((a, b) => a.ts - b.ts);
-  await putBox(env, number, arr);
+  await env.DB.prepare('INSERT OR IGNORE INTO messages(id, from_num, to_num, text, ts) VALUES (?, ?, ?, ?, ?)').bind(String(msg.id), String(msg.from || ''), String(msg.to || ''), String(msg.text || ''), Number(msg.ts) || 0).run();
+}
+async function migDone(env, number) {
+  const row = await env.DB.prepare('SELECT flag FROM mig WHERE flag = ?').bind('kv:' + number).first();
+  return !!row;
 }
 async function migrateBox(env, number) {
-  let arr = await readBox(env, number);
-  try {
-    const list = await env.CCS.list({ prefix: 'msg:' });
-    for (const k of list.keys) {
-      const raw = await env.CCS.get(k.name);
-      if (!raw) continue;
-      try { const m = JSON.parse(raw); if ((m.from === number || m.to === number) && !arr.some(x => x.id === m.id)) arr.push(m); } catch {}
+  if (!(await migDone(env, number))) {
+    const rawBox = await env.CCS.get('box:' + number);
+    const rawMig = await env.CCS.get('mig:' + number);
+    if (rawBox) {
+      try {
+        const arr = JSON.parse(rawBox);
+        if (Array.isArray(arr) && arr.length) await putBox(env, number, arr);
+      } catch {}
     }
-    arr.sort((a, b) => a.ts - b.ts);
-    await putBox(env, number, arr);
-    await env.CCS.put('mig:' + number, '1');
-  } catch (e) {}
-  return arr;
+    if (rawMig) { /* stary znacznik migracji zostawiony w KV, dane już przeniesione */ }
+    await env.DB.prepare('INSERT OR IGNORE INTO mig(flag) VALUES (?)').bind('kv:' + number).run();
+  }
+  return await readBox(env, number);
 }
 async function getIndex(env) {
   const raw = await env.CCS.get('users:index');
@@ -158,27 +173,42 @@ function dayKey() {
   return new Date().toISOString().slice(0, 10);
 }
 async function getUsedToday(env) {
-  const v = await env.CCS.get('cnt:' + dayKey());
-  return parseInt(v || '0', 10) || 0;
+  const row = await env.DB.prepare('SELECT used FROM daily WHERE day = ?').bind(dayKey()).first();
+  return parseInt((row && row.used) || 0, 10) || 0;
+}
+async function incUsedToday(env) {
+  const r = await env.DB.prepare('INSERT INTO daily(day, used) VALUES (?, 1) ON CONFLICT(day) DO UPDATE SET used = used + 1 WHERE used < ?').bind(dayKey(), DAILY_MSG_LIMIT).run();
+  return !!(r && r.meta && r.meta.changes);
 }
 async function readSeen(env, number) {
-  const raw = await env.CCS.get('see:' + number);
-  if (!raw) return { app: 0, read: {} };
-  try { const o = JSON.parse(raw) || {}; return { app: o.app || 0, read: o.read || {} }; } catch { return { app: 0, read: {} }; }
+  const row = await env.DB.prepare('SELECT app, read_json FROM seen WHERE number = ?').bind(number).first();
+  if (!row) return { app: 0, read: {} };
+  let read = {};
+  try { read = JSON.parse(row.read_json || '{}') || {}; } catch { read = {}; }
+  return { app: row.app || 0, read };
+}
+async function saveSeen(env, number, rec) {
+  await env.DB.prepare('INSERT INTO seen(number, app, read_json) VALUES (?, ?, ?) ON CONFLICT(number) DO UPDATE SET app = excluded.app, read_json = excluded.read_json').bind(number, rec.app || 0, JSON.stringify(rec.read || {})).run();
 }
 async function getNameMap(env) {
-  const raw = await env.CCS.get('names');
-  if (raw) { try { return JSON.parse(raw) || {}; } catch {} }
+  const r = await env.DB.prepare('SELECT number, username FROM names').all();
   const map = {};
+  for (const row of (r.results || [])) map[row.number] = row.username;
+  const have = new Set(Object.values(map).map((v) => String(v).toLowerCase()));
   const names = await getIndex(env);
-  for (const n of names) { const u = await getUserByLogin(env, n); if (u) map[u.number] = u.username; }
-  try { await env.CCS.put('names', JSON.stringify(map)); } catch (e) {}
+  const missing = [];
+  for (const n of names) {
+    if (have.has(String(n).toLowerCase())) continue;
+    const u = await getUserByLogin(env, n);
+    if (u && map[u.number] === undefined) { map[u.number] = u.username; missing.push([u.number, u.username]); have.add(String(u.username).toLowerCase()); }
+  }
+  for (let i = 0; i < missing.length; i += 40) {
+    await env.DB.batch(missing.slice(i, i + 40).map(([num, uname]) => env.DB.prepare('INSERT INTO names(number, username) VALUES (?, ?) ON CONFLICT(number) DO UPDATE SET username = excluded.username').bind(num, uname)));
+  }
   return map;
 }
 async function setName(env, number, username) {
-  const map = await getNameMap(env);
-  map[number] = username;
-  try { await env.CCS.put('names', JSON.stringify(map)); } catch (e) {}
+  await env.DB.prepare('INSERT INTO names(number, username) VALUES (?, ?) ON CONFLICT(number) DO UPDATE SET username = excluded.username').bind(number, username).run();
 }
 async function readResetMap(env) {
   const raw = await env.CCS.get('resetreqs');
@@ -228,7 +258,7 @@ function html(body) {
 
 const CSS = `*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:#0b0b0f;color:#e9e9f0;font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
-button,input,textarea{font:inherit}
+button{font:inherit}
 button{cursor:pointer}
 .hidden{display:none!important}
 main{display:flex;flex-direction:column;height:100%}
@@ -673,7 +703,7 @@ async function handle(request, env) {
     const url = new URL(request.url);
     const path = url.pathname;
     const method = request.method;
-    if (path.startsWith('/api/')) { await ensureSeeded(env); await ensureTestVault(env); }
+    if (path.startsWith('/api/')) { await ensureDb(env); await ensureSeeded(env); await ensureTestVault(env); }
 
     if (method === 'GET' && path === '/manifest.webmanifest') return new Response(JSON.stringify(MANIFEST), { headers: { 'content-type': 'application/manifest+json; charset=utf-8', 'cache-control': 'no-cache' } });
     if (method === 'GET' && path === '/sitemap.xml') return new Response(SITEMAP_XML, { headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
@@ -828,7 +858,7 @@ async function handle(request, env) {
       if (rmapD[target.username.toLowerCase()]) { delete rmapD[target.username.toLowerCase()]; await putResetMap(env, rmapD); }
       const idxD = await getIndex(env);
       await setIndex(env, idxD.filter((n) => n !== target.username.toLowerCase()));
-      const nmD = await getNameMap(env); delete nmD[target.number]; try { await env.CCS.put('names', JSON.stringify(nmD)); } catch (e) {}
+      await env.DB.prepare('DELETE FROM names WHERE number = ?').bind(target.number).run();
       return json({ ok: true });
     }
 
@@ -900,7 +930,7 @@ async function handle(request, env) {
       rec.app = now;
       const rp = body.readPeer ? String(body.readPeer).trim() : null;
       if (rp) rec.read[rp] = now;
-      await env.CCS.put('see:' + user.number, JSON.stringify(rec));
+      await saveSeen(env, user.number, rec);
       return json({ ok: true });
     }
 
@@ -917,7 +947,7 @@ async function handle(request, env) {
     if (path === '/api/state' && method === 'GET') {
       if (!user) return json({ user: null }, 200);
       let mine = await readBox(env, user.number);
-      if (!(await env.CCS.get('mig:' + user.number))) mine = await migrateBox(env, user.number);
+      if (!(await migDone(env, user.number))) mine = await migrateBox(env, user.number);
       mine.sort((a, b) => a.ts - b.ts);
       let requests = [];
       const myRoleNow = roleOf(await getUserByLogin(env, user.username));
@@ -965,14 +995,11 @@ async function handle(request, env) {
       if (!text) return json({ error: 'Pusta wiadomość.' }, 400);
       const target = await getUserByNumber(env, to);
       if (!target) return json({ error: 'Osoba nie istnieje', code: 404, to }, 404);
-      const usedToday = await getUsedToday(env);
-      if (usedToday >= DAILY_MSG_LIMIT) return json({ error: 'Limit wiadomości na dziś wyczerpany — spokojnie, jutro wróci.' }, 429);
-      await env.CCS.put('cnt:' + dayKey(), String(usedToday + 1));
+      if (!(await incUsedToday(env))) return json({ error: 'Limit wiadomości na dziś wyczerpany — spokojnie, jutro wróci.' }, 429);
       const ts = Date.now();
       const id = 'msg:' + ts + ':' + hex(crypto.getRandomValues(new Uint8Array(4)));
       const msg = { id, from: user.number, to: target.number, text, ts };
       await addToBox(env, user.number, msg);
-      if (target.number !== user.number) await addToBox(env, target.number, msg);
       return json({ ok: true, id, ts }, 201);
     }
 
