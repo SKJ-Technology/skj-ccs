@@ -1,0 +1,64 @@
+name: One-off patch CCS 0.2.1
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/patch-once.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Patch worker.js
+        run: |
+          python3 - <<'PY'
+          import sys
+          p = 'worker.js'
+          s = open(p, encoding='utf-8').read()
+          def rep(old, new):
+              global s
+              n = s.count(old)
+              assert n == 1, 'anchor count %d for %r' % (n, old[:70])
+              s = s.replace(old, new)
+
+          # 1. CSS
+          rep("#note{font-size:12px;color:#ff8a8a;padding:0 14px 8px;text-align:center;min-height:16px}`;",
+              "#note{font-size:12px;color:#ff8a8a;padding:0 14px 8px;text-align:center;min-height:16px}\n.warnbox{background:#3a2f00;border:1px solid #b8860b;color:#ffd54d;font-weight:700;font-size:13.5px;text-align:center;padding:10px 12px;border-radius:12px;margin-bottom:10px;line-height:1.35}\n.disclaimer{font-size:12px;color:#9a9aac;text-align:center;line-height:1.35;margin-bottom:10px}`;")
+
+          # 2. login page disclaimer under the buttons
+          rep('    <button class="small" id="chlogbtn" type="button" style="background:none;border:0;color:#b4b4c4">Changelog</button>\n    <div class="err" id="lerr"></div>',
+              '    <button class="small" id="chlogbtn" type="button" style="background:none;border:0;color:#b4b4c4">Changelog</button>\n    <div class="disclaimer">Nie odpowiadamy za to co wysyłasz</div>\n    <div class="err" id="lerr"></div>')
+
+          # 3. app page: warning + disclaimer at top of #chats
+          rep('  <div id="chats">\n    <div id="chatlist" style="display:flex;flex-direction:column;gap:8px"></div>',
+              '  <div id="chats">\n    <div class="warnbox">\u26a0\ufe0f Nie podawaj NIKOMU danych osobowych! Nie do tego jest ta platforma! To mo\u017ce wyciec!</div>\n    <div class="disclaimer">Nie odpowiadamy za to co wysy\u0142asz</div>\n    <div id="chatlist" style="display:flex;flex-direction:column;gap:8px"></div>')
+
+          # 4. changelog 0.2.1
+          rep('• powiadomienia push w PWA, gdy przyjdzie nowa wiadomość (przycisk «Powiadomienia» w nagłówku)<br><br><b>0.2</b>',
+              '• powiadomienia push w PWA, gdy przyjdzie nowa wiadomość (przycisk «Powiadomienia» w nagłówku)<br>• ostrzeżenie nad czatem: nie podawaj nikomu danych osobowych<br>• komunikat «Nie odpowiadamy za to co wysyłasz» na logowaniu i przy wyborze czatu<br><br><b>0.2</b>')
+
+          open(p, 'w', encoding='utf-8').write(s)
+          print('patched ok')
+          PY
+      - name: Check syntax
+        run: node --check worker.js
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -q .github/workflows/patch-once.yml
+          git add worker.js
+          git commit -m "CCS 0.2.1: ostrzeżenie o danych osobowych nad czatem"
+          git push origin main
+      - name: Deploy to Cloudflare
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: 5d7c6abd781d0cb4b3dbd3fed364b5a1
+          wranglerVersion: "4"
+          command: deploy
