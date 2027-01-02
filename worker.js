@@ -495,72 +495,147 @@ header .brandtxt{font-size:26px;font-weight:800;line-height:1.1;background:linea
 .warnbox{background:#3a2f00;border:1px solid #b8860b;color:#ffd54d;font-weight:700;font-size:13.5px;text-align:center;padding:10px 12px;border-radius:12px;margin-bottom:10px;line-height:1.35}
 .disclaimer{font-size:12px;color:#9a9aac;text-align:center;line-height:1.35;margin-bottom:10px}
 .row .who span{font-size:13px}
-#app{background:#fff;color:#202124}
-#app input{background:#F1F3F4;border-color:transparent;color:#202124}
-#app input:focus{border-color:#1E8E3E}
-#app .topbar{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 4px;background:#fff;position:relative;flex:0 0 auto}
-#app .topbar .title{font-size:24px;font-weight:700;color:#1E8E3E;letter-spacing:.2px}
-#app .iconbtn{background:none;border:0;padding:6px;color:#5F6368;display:flex;align-items:center;justify-content:center;border-radius:50%}
-#app .iconbtn svg{width:24px;height:24px}
-#app #topmenu{position:absolute;top:48px;right:12px;background:#fff;border:1px solid #E8EAED;border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,.15);padding:6px 0;min-width:170px;z-index:30;display:flex;flex-direction:column}
-#app #topmenu button{background:none;border:0;text-align:left;padding:11px 16px;font-size:15px;color:#202124}
-#app #topmenu button:active{background:#F1F3F4}
-#app #searchwrap{margin:8px 16px 10px;position:relative;display:flex;align-items:center}
-#app #searchwrap svg{position:absolute;left:14px;width:20px;height:20px;color:#5F6368;pointer-events:none}
-#app #search{width:100%;padding:13px 16px 13px 44px;border-radius:26px;background:#F1F3F4;border:0;color:#202124;font-size:16px}
-#app #search::placeholder{color:#5F6368}
-#app .warnbox{background:#FFF8E1;border:1px solid #F2D68A;color:#8A5300;font-weight:600;font-size:13px;text-align:center;padding:9px 12px;border-radius:12px;margin:0 16px 8px;line-height:1.35}
-#app #chats{gap:0;padding:0 0 8px}
-#app #chatlist{display:flex;flex-direction:column}
-#app .row{display:flex;align-items:center;gap:12px;padding:13px 16px;background:#fff;border:0;border-bottom:1px solid #E8EAED;border-radius:0}
-#app .row:active{background:#F7F8F9}
-#app .row .who{flex:1;min-width:0}
-#app .row .who b{display:block;font-size:16px;font-weight:600;color:#202124}
-#app .row .who span{display:block;color:#5F6368;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
-#app .row .when{color:#5F6368;font-size:12.5px;white-space:nowrap;padding-top:0;align-self:flex-start;margin-top:2px}
-#app #fab{position:fixed;right:18px;bottom:calc(84px + env(safe-area-inset-bottom));width:56px;height:56px;border-radius:50%;background:#1E8E3E;color:#fff;border:0;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.25);z-index:20}
-#app #fab svg{width:26px;height:26px}
-#app #newbar{position:fixed;left:12px;right:12px;bottom:calc(150px + env(safe-area-inset-bottom));background:#fff;border:1px solid #E8EAED;border-radius:16px;box-shadow:0 4px 16px rgba(0,0,0,.15);padding:10px;display:flex;gap:8px;z-index:25;flex-wrap:wrap}
-#app #newbar input{flex:1;background:#F1F3F4;border-radius:24px;border:0;padding:12px 16px;color:#202124}
-#app #newbar #newbtn{background:#1E8E3E;color:#fff;border:0;border-radius:24px;padding:10px 16px;font-weight:600}
-#app #note{width:100%;font-size:12px;color:#B3261E;text-align:center;padding:0;min-height:0}
-#app #note:empty{display:none}
-#app #bottomnav{display:flex;justify-content:space-around;align-items:center;background:#fff;border-top:1px solid #E8EAED;padding:6px 12px calc(6px + env(safe-area-inset-bottom));flex:0 0 auto}
-#app #bottomnav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 8px;background:none;border:0;color:#5F6368;font-size:12px;font-weight:600;border-radius:16px}
-#app #bottomnav button svg{width:22px;height:22px}
-#app #bottomnav button.on{color:#0B6B2F}
-#app #bottomnav button.on svg{background:#C4EED0;border-radius:16px;padding:5px 20px;box-sizing:content-box}
-#app #settings{flex:1;min-height:0;overflow-y:auto;padding:0;display:flex;flex-direction:column;background:#fff}
-#app .sbar{display:flex;align-items:center;gap:14px;padding:14px 16px;flex:0 0 auto}
-#app .sbar button{background:none;border:0;color:#202124;font-size:22px;padding:2px 6px;display:flex;align-items:center}
-#app .sbar h2{font-size:22px;font-weight:500;margin:0;color:#202124}
-#app .srow2{display:flex;align-items:center;gap:16px;width:100%;text-align:left;padding:16px;background:#fff;border:0;border-bottom:1px solid #E8EAED;color:#202124;font-size:16px}
-#app .srow2:active{background:#F7F8F9}
-#app .srow2 svg{width:24px;height:24px;color:#5F6368;flex:0 0 auto}
-#app .srow2 .stx{flex:1;min-width:0}
-#app .srow2 .stt{display:block;font-size:16px;color:#202124}
-#app .srow2 .sts{display:block;font-size:13px;color:#5F6368;margin-top:2px;line-height:1.35}
-#app .srow2 .chev{color:#5F6368;font-size:20px}
-#app .srow2.danger .stt{color:#B3261E}
-#app .empty{color:#5F6368}
-#app .small{padding:8px 12px;border-radius:18px;border:1px solid #DADCE0;background:#fff;color:#0B6B2F;font-size:13px;font-weight:600}
-#app .switch .slider{background:#DADCE0}
-#app .switch .slider:before{background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3)}
-#app .switch input:checked + .slider{background:#1E8E3E}
-#app .switch input:checked + .slider:before{background:#fff}
-#app #chatview{background:#fff}
-#app .chatbar{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid #E8EAED;background:#fff;flex:0 0 auto}
-#app .chatbar button{background:none;border:0;color:#202124;font-size:22px;padding:2px 6px}
-#app .chatbar b{font-size:16px;font-weight:600;color:#202124}
-#app #msgs{padding:12px}
-#app .msg{font-size:15px;line-height:1.4}
-#app .msg.out{background:#1E8E3E;color:#fff}
-#app .msg.in{background:#F1F3F4;color:#202124}
-#app .msg .meta{font-size:10.5px;opacity:.7}
-#app #bar{background:#fff;border-top:1px solid #E8EAED;padding:8px 10px calc(8px + env(safe-area-inset-bottom));align-items:center}
-#app #bar input{flex:1;border-radius:24px;background:#F1F3F4;border:0;padding:12px 18px;color:#202124}
-#app #send{width:46px;height:46px;border-radius:50%;background:#1E8E3E;color:#fff;border:0;font-size:18px;font-weight:700;flex:0 0 auto}
-`;
+html.theme-light #app{background:#fff;color:#202124}
+html.theme-light #app input{background:#F1F3F4;border-color:transparent;color:#202124}
+html.theme-light #app input:focus{border-color:#1E8E3E}
+html.theme-light #app .topbar{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 4px;background:#fff;position:relative;flex:0 0 auto}
+html.theme-light #app .topbar .title{font-size:24px;font-weight:700;color:#1E8E3E;letter-spacing:.2px}
+html.theme-light #app .iconbtn{background:none;border:0;padding:6px;color:#5F6368;display:flex;align-items:center;justify-content:center;border-radius:50%}
+html.theme-light #app .iconbtn svg{width:24px;height:24px}
+html.theme-light #app #topmenu{position:absolute;top:48px;right:12px;background:#fff;border:1px solid #E8EAED;border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,.15);padding:6px 0;min-width:170px;z-index:30;display:flex;flex-direction:column}
+html.theme-light #app #topmenu button{background:none;border:0;text-align:left;padding:11px 16px;font-size:15px;color:#202124}
+html.theme-light #app #topmenu button:active{background:#F1F3F4}
+html.theme-light #app #searchwrap{margin:8px 16px 10px;position:relative;display:flex;align-items:center}
+html.theme-light #app #searchwrap svg{position:absolute;left:14px;width:20px;height:20px;color:#5F6368;pointer-events:none}
+html.theme-light #app #search{width:100%;padding:13px 16px 13px 44px;border-radius:26px;background:#F1F3F4;border:0;color:#202124;font-size:16px}
+html.theme-light #app #search::placeholder{color:#5F6368}
+html.theme-light #app .warnbox{background:#FFF8E1;border:1px solid #F2D68A;color:#8A5300;font-weight:600;font-size:13px;text-align:center;padding:9px 12px;border-radius:12px;margin:0 16px 8px;line-height:1.35}
+html.theme-light #app #chats{gap:0;padding:0 0 8px}
+html.theme-light #app #chatlist{display:flex;flex-direction:column}
+html.theme-light #app .row{display:flex;align-items:center;gap:12px;padding:13px 16px;background:#fff;border:0;border-bottom:1px solid #E8EAED;border-radius:0}
+html.theme-light #app .row:active{background:#F7F8F9}
+html.theme-light #app .row .who{flex:1;min-width:0}
+html.theme-light #app .row .who b{display:block;font-size:16px;font-weight:600;color:#202124}
+html.theme-light #app .row .who span{display:block;color:#5F6368;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+html.theme-light #app .row .when{color:#5F6368;font-size:12.5px;white-space:nowrap;padding-top:0;align-self:flex-start;margin-top:2px}
+html.theme-light #app #fab{position:fixed;right:18px;bottom:calc(84px + env(safe-area-inset-bottom));width:56px;height:56px;border-radius:50%;background:#1E8E3E;color:#fff;border:0;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.25);z-index:20}
+html.theme-light #app #fab svg{width:26px;height:26px}
+html.theme-light #app #newbar{position:fixed;left:12px;right:12px;bottom:calc(150px + env(safe-area-inset-bottom));background:#fff;border:1px solid #E8EAED;border-radius:16px;box-shadow:0 4px 16px rgba(0,0,0,.15);padding:10px;display:flex;gap:8px;z-index:25;flex-wrap:wrap}
+html.theme-light #app #newbar input{flex:1;background:#F1F3F4;border-radius:24px;border:0;padding:12px 16px;color:#202124}
+html.theme-light #app #newbar #newbtn{background:#1E8E3E;color:#fff;border:0;border-radius:24px;padding:10px 16px;font-weight:600}
+html.theme-light #app #note{width:100%;font-size:12px;color:#B3261E;text-align:center;padding:0;min-height:0}
+html.theme-light #app #note:empty{display:none}
+html.theme-light #app #bottomnav{display:flex;justify-content:space-around;align-items:center;background:#fff;border-top:1px solid #E8EAED;padding:6px 12px calc(6px + env(safe-area-inset-bottom));flex:0 0 auto}
+html.theme-light #app #bottomnav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 8px;background:none;border:0;color:#5F6368;font-size:12px;font-weight:600;border-radius:16px}
+html.theme-light #app #bottomnav button svg{width:22px;height:22px}
+html.theme-light #app #bottomnav button.on{color:#0B6B2F}
+html.theme-light #app #bottomnav button.on svg{background:#C4EED0;border-radius:16px;padding:5px 20px;box-sizing:content-box}
+html.theme-light #app #settings{flex:1;min-height:0;overflow-y:auto;padding:0;display:flex;flex-direction:column;background:#fff}
+html.theme-light #app .sbar{display:flex;align-items:center;gap:14px;padding:14px 16px;flex:0 0 auto}
+html.theme-light #app .sbar button{background:none;border:0;color:#202124;font-size:22px;padding:2px 6px;display:flex;align-items:center}
+html.theme-light #app .sbar h2{font-size:22px;font-weight:500;margin:0;color:#202124}
+html.theme-light #app .srow2{display:flex;align-items:center;gap:16px;width:100%;text-align:left;padding:16px;background:#fff;border:0;border-bottom:1px solid #E8EAED;color:#202124;font-size:16px}
+html.theme-light #app .srow2:active{background:#F7F8F9}
+html.theme-light #app .srow2 svg{width:24px;height:24px;color:#5F6368;flex:0 0 auto}
+html.theme-light #app .srow2 .stx{flex:1;min-width:0}
+html.theme-light #app .srow2 .stt{display:block;font-size:16px;color:#202124}
+html.theme-light #app .srow2 .sts{display:block;font-size:13px;color:#5F6368;margin-top:2px;line-height:1.35}
+html.theme-light #app .srow2 .chev{color:#5F6368;font-size:20px}
+html.theme-light #app .srow2.danger .stt{color:#B3261E}
+html.theme-light #app .empty{color:#5F6368}
+html.theme-light #app .small{padding:8px 12px;border-radius:18px;border:1px solid #DADCE0;background:#fff;color:#0B6B2F;font-size:13px;font-weight:600}
+html.theme-light #app .switch .slider{background:#DADCE0}
+html.theme-light #app .switch .slider:before{background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+html.theme-light #app .switch input:checked + .slider{background:#1E8E3E}
+html.theme-light #app .switch input:checked + .slider:before{background:#fff}
+html.theme-light #app #chatview{background:#fff}
+html.theme-light #app .chatbar{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid #E8EAED;background:#fff;flex:0 0 auto}
+html.theme-light #app .chatbar button{background:none;border:0;color:#202124;font-size:22px;padding:2px 6px}
+html.theme-light #app .chatbar b{font-size:16px;font-weight:600;color:#202124}
+html.theme-light #app #msgs{padding:12px}
+html.theme-light #app .msg{font-size:15px;line-height:1.4}
+html.theme-light #app .msg.out{background:#1E8E3E;color:#fff}
+html.theme-light #app .msg.in{background:#F1F3F4;color:#202124}
+html.theme-light #app .msg .meta{font-size:10.5px;opacity:.7}
+html.theme-light #app #bar{background:#fff;border-top:1px solid #E8EAED;padding:8px 10px calc(8px + env(safe-area-inset-bottom));align-items:center}
+html.theme-light #app #bar input{flex:1;border-radius:24px;background:#F1F3F4;border:0;padding:12px 18px;color:#202124}
+html.theme-light #app #send{width:46px;height:46px;border-radius:50%;background:#1E8E3E;color:#fff;border:0;font-size:18px;font-weight:700;flex:0 0 auto}
+html.theme-dark #app{background:#101018;color:#e9e9f0}
+html.theme-dark #app input{background:#1b1b26;border-color:transparent;color:#e9e9f0}
+html.theme-dark #app input:focus{border-color:#6DD58C}
+html.theme-dark #app .topbar{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 4px;background:#101018;position:relative;flex:0 0 auto}
+html.theme-dark #app .topbar .title{font-size:24px;font-weight:700;color:#6DD58C;letter-spacing:.2px}
+html.theme-dark #app .iconbtn{background:none;border:0;padding:6px;color:#a6a6b8;display:flex;align-items:center;justify-content:center;border-radius:50%}
+html.theme-dark #app .iconbtn svg{width:24px;height:24px}
+html.theme-dark #app #topmenu{position:absolute;top:48px;right:12px;background:#101018;border:1px solid #22222e;border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,.15);padding:6px 0;min-width:170px;z-index:30;display:flex;flex-direction:column}
+html.theme-dark #app #topmenu button{background:none;border:0;text-align:left;padding:11px 16px;font-size:15px;color:#e9e9f0}
+html.theme-dark #app #topmenu button:active{background:#1b1b26}
+html.theme-dark #app #searchwrap{margin:8px 16px 10px;position:relative;display:flex;align-items:center}
+html.theme-dark #app #searchwrap svg{position:absolute;left:14px;width:20px;height:20px;color:#a6a6b8;pointer-events:none}
+html.theme-dark #app #search{width:100%;padding:13px 16px 13px 44px;border-radius:26px;background:#1b1b26;border:0;color:#e9e9f0;font-size:16px}
+html.theme-dark #app #search::placeholder{color:#a6a6b8}
+html.theme-dark #app .warnbox{background:#3a2f00;border:1px solid #b8860b;color:#ffd54d;font-weight:600;font-size:13px;text-align:center;padding:9px 12px;border-radius:12px;margin:0 16px 8px;line-height:1.35}
+html.theme-dark #app #chats{gap:0;padding:0 0 8px}
+html.theme-dark #app #chatlist{display:flex;flex-direction:column}
+html.theme-dark #app .row{display:flex;align-items:center;gap:12px;padding:13px 16px;background:#101018;border:0;border-bottom:1px solid #22222e;border-radius:0}
+html.theme-dark #app .row:active{background:#1b1b26}
+html.theme-dark #app .row .who{flex:1;min-width:0}
+html.theme-dark #app .row .who b{display:block;font-size:16px;font-weight:600;color:#e9e9f0}
+html.theme-dark #app .row .who span{display:block;color:#a6a6b8;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+html.theme-dark #app .row .when{color:#a6a6b8;font-size:12.5px;white-space:nowrap;padding-top:0;align-self:flex-start;margin-top:2px}
+html.theme-dark #app #fab{position:fixed;right:18px;bottom:calc(84px + env(safe-area-inset-bottom));width:56px;height:56px;border-radius:50%;background:#1E8E3E;color:#fff;border:0;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.25);z-index:20}
+html.theme-dark #app #fab svg{width:26px;height:26px}
+html.theme-dark #app #newbar{position:fixed;left:12px;right:12px;bottom:calc(150px + env(safe-area-inset-bottom));background:#101018;border:1px solid #22222e;border-radius:16px;box-shadow:0 4px 16px rgba(0,0,0,.15);padding:10px;display:flex;gap:8px;z-index:25;flex-wrap:wrap}
+html.theme-dark #app #newbar input{flex:1;background:#1b1b26;border-radius:24px;border:0;padding:12px 16px;color:#e9e9f0}
+html.theme-dark #app #newbar #newbtn{background:#1E8E3E;color:#fff;border:0;border-radius:24px;padding:10px 16px;font-weight:600}
+html.theme-dark #app #note{width:100%;font-size:12px;color:#ff8a8a;text-align:center;padding:0;min-height:0}
+html.theme-dark #app #note:empty{display:none}
+html.theme-dark #app #bottomnav{display:flex;justify-content:space-around;align-items:center;background:#101018;border-top:1px solid #22222e;padding:6px 12px calc(6px + env(safe-area-inset-bottom));flex:0 0 auto}
+html.theme-dark #app #bottomnav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 8px;background:none;border:0;color:#a6a6b8;font-size:12px;font-weight:600;border-radius:16px}
+html.theme-dark #app #bottomnav button svg{width:22px;height:22px}
+html.theme-dark #app #bottomnav button.on{color:#6DD58C}
+html.theme-dark #app #bottomnav button.on svg{background:#173d24;border-radius:16px;padding:5px 20px;box-sizing:content-box}
+html.theme-dark #app #settings{flex:1;min-height:0;overflow-y:auto;padding:0;display:flex;flex-direction:column;background:#101018}
+html.theme-dark #app .sbar{display:flex;align-items:center;gap:14px;padding:14px 16px;flex:0 0 auto}
+html.theme-dark #app .sbar button{background:none;border:0;color:#e9e9f0;font-size:22px;padding:2px 6px;display:flex;align-items:center}
+html.theme-dark #app .sbar h2{font-size:22px;font-weight:500;margin:0;color:#e9e9f0}
+html.theme-dark #app .srow2{display:flex;align-items:center;gap:16px;width:100%;text-align:left;padding:16px;background:#101018;border:0;border-bottom:1px solid #22222e;color:#e9e9f0;font-size:16px}
+html.theme-dark #app .srow2:active{background:#1b1b26}
+html.theme-dark #app .srow2 svg{width:24px;height:24px;color:#a6a6b8;flex:0 0 auto}
+html.theme-dark #app .srow2 .stx{flex:1;min-width:0}
+html.theme-dark #app .srow2 .stt{display:block;font-size:16px;color:#e9e9f0}
+html.theme-dark #app .srow2 .sts{display:block;font-size:13px;color:#a6a6b8;margin-top:2px;line-height:1.35}
+html.theme-dark #app .srow2 .chev{color:#a6a6b8;font-size:20px}
+html.theme-dark #app .srow2.danger .stt{color:#ff8a8a}
+html.theme-dark #app .empty{color:#a6a6b8}
+html.theme-dark #app .small{padding:8px 12px;border-radius:18px;border:1px solid #33333f;background:#101018;color:#6DD58C;font-size:13px;font-weight:600}
+html.theme-dark #app .switch .slider{background:#2a2a36}
+html.theme-dark #app .switch .slider:before{background:#101018;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+html.theme-dark #app .switch input:checked + .slider{background:#1E8E3E}
+html.theme-dark #app .switch input:checked + .slider:before{background:#101018}
+html.theme-dark #app #chatview{background:#101018}
+html.theme-dark #app .chatbar{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid #22222e;background:#101018;flex:0 0 auto}
+html.theme-dark #app .chatbar button{background:none;border:0;color:#e9e9f0;font-size:22px;padding:2px 6px}
+html.theme-dark #app .chatbar b{font-size:16px;font-weight:600;color:#e9e9f0}
+html.theme-dark #app #msgs{padding:12px}
+html.theme-dark #app .msg{font-size:15px;line-height:1.4}
+html.theme-dark #app .msg.out{background:#1E8E3E;color:#fff}
+html.theme-dark #app .msg.in{background:#1b1b26;color:#e9e9f0}
+html.theme-dark #app .msg .meta{font-size:10.5px;opacity:.7}
+html.theme-dark #app #bar{background:#101018;border-top:1px solid #22222e;padding:8px 10px calc(8px + env(safe-area-inset-bottom));align-items:center}
+html.theme-dark #app #bar input{flex:1;border-radius:24px;background:#1b1b26;border:0;padding:12px 18px;color:#e9e9f0}
+html.theme-dark #app #send{width:46px;height:46px;border-radius:50%;background:#1E8E3E;color:#fff;border:0;font-size:18px;font-weight:700;flex:0 0 auto}
+html.theme-dark #app{background:#0b0b0f;color:#e9e9f0}
+html.theme-dark #app .topbar{background:#0b0b0f}
+html.theme-dark #app #settings{background:#0b0b0f}
+html.theme-dark #app #chatview{background:#0b0b0f}
+html.theme-dark #app .srow2{background:#0b0b0f}
+html.theme-dark #app .switch .slider:before{background:#c9c9d6}
+html.theme-light #app .sgroup{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:#5F6368;margin:14px 16px 6px;font-weight:700}
+html.theme-dark #app .sgroup{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:#8a8a9c;margin:14px 16px 6px;font-weight:700}
+#app .themeopt{cursor:pointer}
+#app .themeopt input[type="radio"]{width:22px;height:22px;min-width:22px;padding:0;margin:0;flex:0 0 auto;border:0;border-radius:50%;background:transparent;accent-color:#1E8E3E}
+html.theme-dark #app .themeopt input[type="radio"]{background:transparent;accent-color:#4CAF50}`;
 function head(title, light) {
   return `<!DOCTYPE html>
 <html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -576,13 +651,15 @@ function head(title, light) {
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/icon-192.png">
-<style>${CSS}</style></head><body>`;
+<style>${CSS}</style>
+<script>(function(){try{var app=${light ? 'true' : 'false'};var t=localStorage.getItem('ccs_theme')||'auto';var d=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches;var dark=(t==='dark')||(t!=='light'&&d);var r=document.documentElement;r.classList.remove('theme-light','theme-dark');r.classList.add(dark?'theme-dark':'theme-light');if(app){var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',dark?'#0b0b0f':'#ffffff');}}catch(e){}})();</script>
+</head><body>`;
 }
 
 const CHLOG_DLG = `<div id="chlogdlg" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:16px">
   <div style="width:min(100%,400px);max-height:85vh;overflow:auto;background:#14141c;border:1px solid #2a2a36;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:8px">
     <b style="font-size:16px">Changelog</b>
-    <div style="font-size:14px;color:#bbb;line-height:1.5"><b>0.2.1</b> — Większe zabezpieczenia przed wyciekami! Od teraz konta mają inne interfejsy i pliki niż konta administratorów<br>• jasny wygląd 1:1 jak w mockupie: zielony nagłówek, wyszukiwarka, dolna nawigacja, menu trzech kropek i ekran Ustawień<br>• czat długi przewija się w okienku czatu, a nie rozciąga strony<br>• nowa wiadomość podnosi czat na górę listy<br>• status pod ostatnią wysłaną wiadomością: wysyłanie / wysłano / dostarczono / przeczytano (odświeżanie co 15 s)<br>• wiadomości i liczniki w bazie D1; dzienny limit 300 wiadomości i jego licznik usunięte<br>• odświeżanie co 15 s zamiast co 3 s i mniej odczytów z bazy<br>• powiadomienia push w PWA, gdy przyjdzie nowa wiadomość (przycisk «Powiadomienia» w nagłówku)<br>• ostrzeżenie nad czatem: nie podawaj nikomu danych osobowych<br>• komunikat «Nie odpowiadamy za to co wysyłasz» na logowaniu i przy wyborze czatu<br>• nowy wygląd listy czatów: wyszukiwarka, ostrzeżenia pod nią, dolna nawigacja i ekran Ustawień (bez awatarów)<br><br><b>0.2</b> — pierwsza aktualizacja<br>• konta i książka adresowa w bazie (nie w kodzie)<br>• panel „Zarządzaj użytkownikami” dla Test1 i adminów: tworzenie kont z numerem -PL.000000001, usuwanie, role Admin i Właściciel<br>• odzyskiwanie hasła kodem widocznym tylko na koncie Test1<br>• PWA — można zainstalować jako aplikację<br>• wysłane wiadomości czekające na serwer nie znikają po odświeżeniu<br>• tworzenie konta z własnym hasłem (wpisywanym dwa razy)<br>• prośby o reset hasła widzą wszyscy admini i właściciele<br>• nazwa czatu: numer • nazwa użytkownika<br>• admin/właściciel może zmienić hasło innemu kontu (przycisk „Hasło” w panelu)<br>• nazwa konta nie może zawierać spacji<br>• właściciel ma guzik „Podgląd hasła” w panelu (pyta o hasło zalogowanego konta); hasła w bazie są zaszyfrowane, a po 5 złych próbach podgląd blokuje się na 15 minut<br>• przy tworzeniu konta można wybrać prefiks -TS. (wtedy numer ma 2 cyfry, np. -TS.03)<br>• poprawka wyglądu nagłówka na telefonie (przyciski nie nachodzą na pasek)<br>• wersja 0.1: logowanie, czaty, zmiana hasła</div>
+    <div style="font-size:14px;color:#bbb;line-height:1.5"><b>0.2.1</b> — Większe zabezpieczenia przed wyciekami! Od teraz konta mają inne interfejsy i pliki niż konta administratorów<br>• Ustawienia pod adresem /chat/settings i wybór motywu: automatyczny (z systemu), jasny, ciemny<br>• jasny wygląd 1:1 jak w mockupie: zielony nagłówek, wyszukiwarka, dolna nawigacja, menu trzech kropek i ekran Ustawień<br>• czat długi przewija się w okienku czatu, a nie rozciąga strony<br>• nowa wiadomość podnosi czat na górę listy<br>• status pod ostatnią wysłaną wiadomością: wysyłanie / wysłano / dostarczono / przeczytano (odświeżanie co 15 s)<br>• wiadomości i liczniki w bazie D1; dzienny limit 300 wiadomości i jego licznik usunięte<br>• odświeżanie co 15 s zamiast co 3 s i mniej odczytów z bazy<br>• powiadomienia push w PWA, gdy przyjdzie nowa wiadomość (przycisk «Powiadomienia» w nagłówku)<br>• ostrzeżenie nad czatem: nie podawaj nikomu danych osobowych<br>• komunikat «Nie odpowiadamy za to co wysyłasz» na logowaniu i przy wyborze czatu<br>• nowy wygląd listy czatów: wyszukiwarka, ostrzeżenia pod nią, dolna nawigacja i ekran Ustawień (bez awatarów)<br><br><b>0.2</b> — pierwsza aktualizacja<br>• konta i książka adresowa w bazie (nie w kodzie)<br>• panel „Zarządzaj użytkownikami” dla Test1 i adminów: tworzenie kont z numerem -PL.000000001, usuwanie, role Admin i Właściciel<br>• odzyskiwanie hasła kodem widocznym tylko na koncie Test1<br>• PWA — można zainstalować jako aplikację<br>• wysłane wiadomości czekające na serwer nie znikają po odświeżeniu<br>• tworzenie konta z własnym hasłem (wpisywanym dwa razy)<br>• prośby o reset hasła widzą wszyscy admini i właściciele<br>• nazwa czatu: numer • nazwa użytkownika<br>• admin/właściciel może zmienić hasło innemu kontu (przycisk „Hasło” w panelu)<br>• nazwa konta nie może zawierać spacji<br>• właściciel ma guzik „Podgląd hasła” w panelu (pyta o hasło zalogowanego konta); hasła w bazie są zaszyfrowane, a po 5 złych próbach podgląd blokuje się na 15 minut<br>• przy tworzeniu konta można wybrać prefiks -TS. (wtedy numer ma 2 cyfry, np. -TS.03)<br>• poprawka wyglądu nagłówka na telefonie (przyciski nie nachodzą na pasek)<br>• wersja 0.1: logowanie, czaty, zmiana hasła</div>
     <button class="small" id="chlogclose" type="button">Zamknij</button>
   </div>
 </div>`;
@@ -694,6 +771,12 @@ async function deriveHash(pw){
 function time(ts){return new Date(ts).toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'})}
 function listTime(ts){const d=new Date(ts||Date.now()),n=new Date();const a=new Date(n.getFullYear(),n.getMonth(),n.getDate()),b=new Date(d.getFullYear(),d.getMonth(),d.getDate());const days=Math.round((a-b)/86400000);if(days===0)return time(ts);if(days===1)return 'Wczoraj';return d.toLocaleDateString('pl-PL',{day:'2-digit',month:'2-digit',year:'numeric'});}
 function lastIncomingAny(){let best=null;for(const m of MSGS){if(m.from===ME.number)continue;if(!best||m.ts>=best.ts)best=m;}return best;}
+const APPDIV=document.getElementById('app');
+const BASE=(APPDIV&&APPDIV.dataset.base)||'/chat';
+const IS_SETTINGS=!!(APPDIV&&APPDIV.dataset.settings==='1');
+function themePref(){try{const t=localStorage.getItem('ccs_theme');return (t==='light'||t==='dark')?t:'auto';}catch(e){return 'auto';}}
+function applyTheme(pref){const p=(pref==='light'||pref==='dark')?pref:'auto';const dark=p==='dark'||(p==='auto'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);const r=document.documentElement;r.classList.remove('theme-light','theme-dark');r.classList.add(dark?'theme-dark':'theme-light');const m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',dark?'#0b0b0f':'#ffffff');document.querySelectorAll('input[name="themeopt"]').forEach(el=>{el.checked=(el.value===p);});}
+function setTheme(p){try{localStorage.setItem('ccs_theme',p);}catch(e){}applyTheme(p);}
 function soundOn(){try{return localStorage.getItem('ccs_sound')!=='0';}catch(e){return true;}}
 function beep(){if(!soundOn())return;try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;const ac=window.__ac||(window.__ac=new AC());if(ac.state==='suspended')ac.resume().catch(()=>{});const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=880;g.gain.value=0.08;o.connect(g);g.connect(ac.destination);const t=ac.currentTime;o.start(t);g.gain.setValueAtTime(0.08,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.25);o.stop(t+0.27);}catch(e){}}
 function partner(m){ return m.from===ME.number ? m.to : m.from; }
@@ -791,10 +874,10 @@ $('#search').addEventListener('input',renderList);
 $('#navChats').addEventListener('click',()=>showView('chats'));
 $('#menubtn').addEventListener('click',e=>{ e.stopPropagation(); $('#topmenu').classList.toggle('hidden'); });
 document.addEventListener('click',e=>{ const m=$('#topmenu'); if(m && !m.classList.contains('hidden') && !e.target.closest('#topmenu') && !e.target.closest('#menubtn')) m.classList.add('hidden'); });
-$('#menuSettings').addEventListener('click',()=>{ $('#topmenu').classList.add('hidden'); showView('settings'); });
+$('#menuSettings').addEventListener('click',()=>{ $('#topmenu').classList.add('hidden'); location.href=BASE+'/settings'; });
 $('#menuChangelog').addEventListener('click',()=>{ $('#topmenu').classList.add('hidden'); $('#chlogdlg').classList.remove('hidden'); });
 $('#menuLogout').addEventListener('click',()=>{ $('#topmenu').classList.add('hidden'); $('#out').click(); });
-$('#settingsback').addEventListener('click',()=>showView('chats'));
+$('#settingsback').addEventListener('click',()=>{ let back=false; try{ if(document.referrer){ const u=new URL(document.referrer); if(u.origin===location.origin && u.pathname===BASE) back=true; } }catch(e){} if(back) history.back(); else location.href=BASE; });
 $('#setAccountBtn').addEventListener('click',()=>{ $('#settingsmain').classList.add('hidden'); $('#settingsaccount').classList.remove('hidden'); });
 $('#accountback').addEventListener('click',()=>{ $('#settingsaccount').classList.add('hidden'); $('#settingsmain').classList.remove('hidden'); });
 $('#setNotifBtn').addEventListener('click',()=>{ $('#settingsmain').classList.add('hidden'); $('#settingsnotif').classList.remove('hidden'); });
@@ -802,6 +885,9 @@ $('#notifback').addEventListener('click',()=>{ $('#settingsnotif').classList.add
 $('#fab').addEventListener('click',()=>{ const nb=$('#newbar'); nb.classList.toggle('hidden'); if(!nb.classList.contains('hidden')) $('#newnum').focus(); });
 $('#blockedbtn').addEventListener('click',()=>{ $('#settingsmain').classList.add('hidden'); $('#blockedscreen').classList.remove('hidden'); });
 $('#blockedback').addEventListener('click',()=>{ $('#blockedscreen').classList.add('hidden'); $('#settingsmain').classList.remove('hidden'); });
+applyTheme(themePref());
+document.querySelectorAll('input[name="themeopt"]').forEach(el=>el.addEventListener('change',()=>{ if(el.checked) setTheme(el.value); }));
+try{ if(window.matchMedia){ const mq=window.matchMedia('(prefers-color-scheme: dark)'); const onSys=()=>{ if(themePref()==='auto') applyTheme('auto'); }; if(mq.addEventListener) mq.addEventListener('change',onSys); else if(mq.addListener) mq.addListener(onSys); } }catch(e){}
 (function(){ const st=$('#soundtog'); try{ st.checked=soundOn(); }catch(e){} st.addEventListener('change',()=>{ try{ localStorage.setItem('ccs_sound', st.checked?'1':'0'); }catch(e){} if(st.checked) beep(); }); })();
 $('#back').addEventListener('click',backToList);
 $('#newbtn').addEventListener('click',async()=>{
@@ -828,6 +914,7 @@ $('#pwdok').addEventListener('click',async()=>{
 });
 $('#chlogbtn2').addEventListener('click',()=>$('#chlogdlg').classList.remove('hidden'));
 $('#chlogclose').addEventListener('click',()=>$('#chlogdlg').classList.add('hidden'));
+if(IS_SETTINGS) showView('settings');
 refresh();
 setInterval(()=>{ if(ME && !document.hidden) refresh(); }, 15000);
 if('serviceWorker' in navigator){ navigator.serviceWorker.register('/sw.js').catch(()=>{}); }
@@ -1007,13 +1094,14 @@ $('#revealbtn').addEventListener('click',async()=>{
 });
 `;
 
-function appPage(kind) {
+function appPage(kind, settings) {
   const admin = kind !== 'chat';
   const owner = kind === 'owner';
-  const title = owner ? 'SKJ CCS 0.2.1 — panel właściciela' : (admin ? 'SKJ CCS 0.2.1 — panel administratora' : 'SKJ CCS 0.2.1 — czat');
+  const base = owner ? '/chatPlus' : (admin ? '/chatForAdmins' : '/chat');
+  const title = settings ? 'SKJ CCS 0.2.1 — ustawienia' : (owner ? 'SKJ CCS 0.2.1 — panel właściciela' : (admin ? 'SKJ CCS 0.2.1 — panel administratora' : 'SKJ CCS 0.2.1 — czat'));
   return head(title, true) + `
 <main>
-<div id="app">
+<div id="app" data-base="${base}"${settings ? ' data-settings="1"' : ''}>
   <div id="topbar" class="topbar">
     <span class="title">SKJ CCS</span>
     <button class="iconbtn" id="menubtn" type="button" aria-label="Menu"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>
@@ -1053,6 +1141,20 @@ function appPage(kind) {
         <span class="stx"><span class="stt">Powiadomienia</span><span class="sts">Dzwonki wiadomości</span></span>
         <span class="chev">›</span>
       </button>
+      <div class="sgroup">Motyw</div>
+      <label class="srow2 themeopt" for="themeauto">
+        <span class="stx"><span class="stt">Automatyczny</span><span class="sts">Zgodnie z ustawieniem systemu</span></span>
+        <input type="radio" id="themeauto" name="themeopt" value="auto" checked>
+      </label>
+      <label class="srow2 themeopt" for="themelight">
+        <span class="stx"><span class="stt">Jasny</span></span>
+        <input type="radio" id="themelight" name="themeopt" value="light">
+      </label>
+      <label class="srow2 themeopt" for="themedark">
+        <span class="stx"><span class="stt">Ciemny</span></span>
+        <input type="radio" id="themedark" name="themeopt" value="dark">
+      </label>
+      <div class="sgroup">Informacje</div>
       <button class="srow2" id="chlogbtn2" type="button">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></svg>
         <span class="stx"><span class="stt">Changelog</span></span>
@@ -1159,13 +1261,16 @@ async function handle(request, env) {
       if (!user) return html(loginPage());
       return redirect(myRolePage === 'owner' ? '/chatPlus' : (myRolePage === 'admin' ? '/chatForAdmins' : '/chat'));
     }
-    if (method === 'GET' && (path === '/chat' || path === '/chatForAdmins' || path === '/chatPlus')) {
+    const settingsSuffix = '/settings';
+    const isSettingsPath = path.endsWith(settingsSuffix) && (path === '/chat/settings' || path === '/chatForAdmins/settings' || path === '/chatPlus/settings');
+    const pageBase = path.slice(0, path.endsWith(settingsSuffix) ? -settingsSuffix.length : path.length);
+    if (method === 'GET' && (path === '/chat' || path === '/chatForAdmins' || path === '/chatPlus' || isSettingsPath)) {
       if (!user) return redirect('/');
       const r = myRolePage || 'user';
-      const want = path === '/chat' ? 'chat' : (path === '/chatForAdmins' ? 'admin' : 'owner');
+      const want = pageBase === '/chat' ? 'chat' : (pageBase === '/chatForAdmins' ? 'admin' : 'owner');
       const allowed = want === 'chat' ? true : (want === 'admin' ? (r === 'admin' || r === 'owner') : r === 'owner');
       if (!allowed) return redirect(r === 'owner' ? '/chatPlus' : (r === 'admin' ? '/chatForAdmins' : '/chat'));
-      return html(appPage(want));
+      return html(appPage(want, isSettingsPath));
     }
 
     if (path === '/api/forgot' && method === 'POST') {
