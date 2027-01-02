@@ -1267,9 +1267,9 @@ async function handle(request, env) {
     if (method === 'GET' && (path === '/chat' || path === '/chatForAdmins' || path === '/chatPlus' || isSettingsPath)) {
       if (!user) return redirect('/');
       const r = myRolePage || 'user';
-      const want = pageBase === '/chat' ? 'chat' : (pageBase === '/chatForAdmins' ? 'admin' : 'owner');
-      const allowed = want === 'chat' ? true : (want === 'admin' ? (r === 'admin' || r === 'owner') : r === 'owner');
-      if (!allowed) return redirect(r === 'owner' ? '/chatPlus' : (r === 'admin' ? '/chatForAdmins' : '/chat'));
+      const ownBase = r === 'owner' ? '/chatPlus' : (r === 'admin' ? '/chatForAdmins' : '/chat');
+      if (pageBase !== ownBase) return redirect(ownBase + (isSettingsPath ? settingsSuffix : ''));
+      const want = ownBase === '/chat' ? 'chat' : (ownBase === '/chatForAdmins' ? 'admin' : 'owner');
       return html(appPage(want, isSettingsPath));
     }
 
