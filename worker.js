@@ -439,7 +439,31 @@ button,input,textarea{font:inherit}
 button{cursor:pointer}
 .hidden{display:none!important}
 main{display:flex;flex-direction:column;height:100%}
-#login{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;padding:24px;gap:12px}
+#login{display:flex;flex-direction:column;align-items:center;height:100%;min-height:100dvh;padding:12vh 20px calc(18px + env(safe-area-inset-bottom));background:#0b0b0f;color:#fff}
+html.theme-light body{background:#fff;color:#111}
+#login .ltitle{font-size:clamp(46px,15vw,60px);font-weight:800;color:#fff;margin:0 0 24px;text-align:center;line-height:1.05;letter-spacing:-.5px}
+#login form{width:100%;flex:1;display:flex;flex-direction:column;align-items:center;min-height:0}
+#login input{width:min(66%,260px);padding:8px 4px;border:0;border-bottom:2px solid #3BBF5C;border-radius:0;background:transparent;color:#fff;outline:none;font-size:17px;text-align:center}
+#login input::placeholder{color:#e9e9f0;opacity:.95}
+#login input:focus{border-bottom-color:#4CD66B}
+#login .llink{background:none;border:0;color:#fff;font-size:16px;padding:6px 10px}
+#login .lforgot{margin-top:44px}
+#login .lchlog{margin-top:8px}
+#login .lver{color:#3BBF5C;font-size:clamp(27px,8.5vw,36px);font-weight:800;margin-top:clamp(28px,10vh,90px);letter-spacing:.5px;text-align:center}
+#login .lnext{margin-top:auto;width:100%;max-width:440px;padding:14px;border:0;border-radius:999px;background:#2e3331;color:#8a918d;font-size:17px;font-weight:600}
+#login .lnext.on{background:#3BBF5C;color:#fff}
+#login .ldisc{margin-top:12px;color:#9a9aa8;font-size:12.5px;text-align:center}
+#login .err{margin-top:6px}
+html.theme-light #login{background:#fff;color:#111}
+html.theme-light #login .ltitle{color:#111}
+html.theme-light #login input{color:#111;border-bottom-color:#1E8E3E}
+html.theme-light #login input::placeholder{color:#111;opacity:.8}
+html.theme-light #login input:focus{border-bottom-color:#0B6B2F}
+html.theme-light #login .llink{color:#111}
+html.theme-light #login .lver{color:#1E8E3E}
+html.theme-light #login .lnext{background:#E4E6E5;color:#7A7F7C}
+html.theme-light #login .lnext.on{background:#1E8E3E;color:#fff}
+html.theme-light #login .ldisc{color:#5F6368}
 .logo{font-size:34px;font-weight:800;background:linear-gradient(135deg,#6ea8fe,#c084fc);-webkit-background-clip:text;background-clip:text;color:transparent}
 .sub{color:#a6a6b8;font-size:13px;margin:0 0 12px;text-align:center}
 form.card{width:min(100%,360px);display:flex;flex-direction:column;gap:10px}
@@ -456,6 +480,7 @@ header .brandtxt{font-size:26px;font-weight:800;line-height:1.1;background:linea
 #searchwrap svg{position:absolute;left:13px;width:18px;height:18px;color:#8a8a9c;pointer-events:none}
 #search{padding-left:38px;border-radius:999px;background:#191922}
 #bottomnav{display:flex;border-top:1px solid #22222e;background:#101018;flex:0 0 auto;padding-bottom:env(safe-area-inset-bottom)}
+#app #bottomnav{position:relative;z-index:10}
 #bottomnav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 6px 7px;background:none;border:0;color:#8a8a9c;font-size:12px;font-weight:600}
 #bottomnav button.on{color:#6ea8fe}
 #bottomnav svg{width:22px;height:22px}
@@ -656,7 +681,7 @@ function head(title, light) {
 </head><body>`;
 }
 
-const CHLOG_DLG = `<div id="chlogdlg" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:16px">
+const CHLOG_DLG = `<div id="chlogdlg" class="hidden" style="position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:16px">
   <div style="width:min(100%,400px);max-height:85vh;overflow:auto;background:#14141c;border:1px solid #2a2a36;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:8px">
     <b style="font-size:16px">Changelog</b>
     <div style="font-size:14px;color:#bbb;line-height:1.5"><b>0.2.2</b> — Wygląd wzorowany na WhatsApp<br>• nowy wygląd: wyszukiwarka i ostrzeżenia pod nią, lista czatów bez awatarów, menu trzech kropek, ekran Ustawień, dolna nawigacja i przycisk FAB<br>• jasny motyw 1:1 jak w mockupie: zielony nagłówek<br>• Ustawienia pod adresem /chat/settings i wybór motywu: automatyczny (z systemu), jasny, ciemny<br><br><b>0.2.1</b> — Większe zabezpieczenia przed wyciekami! Od teraz konta mają inne interfejsy i pliki niż konta administratorów<br>• czat długi przewija się w okienku czatu, a nie rozciąga strony<br>• nowa wiadomość podnosi czat na górę listy<br>• status pod ostatnią wysłaną wiadomością: wysyłanie / wysłano / dostarczono / przeczytano (odświeżanie co 15 s)<br>• wiadomości i liczniki w bazie D1; dzienny limit 300 wiadomości i jego licznik usunięte<br>• odświeżanie co 15 s zamiast co 3 s i mniej odczytów z bazy<br>• powiadomienia push w PWA, gdy przyjdzie nowa wiadomość (przycisk «Powiadomienia» w nagłówku)<br>• ostrzeżenie nad czatem: nie podawaj nikomu danych osobowych<br>• komunikat «Nie odpowiadamy za to co wysyłasz» na logowaniu i przy wyborze czatu<br><br><b>0.2</b> — pierwsza aktualizacja<br>• konta i książka adresowa w bazie (nie w kodzie)<br>• panel „Zarządzaj użytkownikami” dla Test1 i adminów: tworzenie kont z numerem -PL.000000001, usuwanie, role Admin i Właściciel<br>• odzyskiwanie hasła kodem widocznym tylko na koncie Test1<br>• PWA — można zainstalować jako aplikację<br>• wysłane wiadomości czekające na serwer nie znikają po odświeżeniu<br>• tworzenie konta z własnym hasłem (wpisywanym dwa razy)<br>• prośby o reset hasła widzą wszyscy admini i właściciele<br>• nazwa czatu: numer • nazwa użytkownika<br>• admin/właściciel może zmienić hasło innemu kontu (przycisk „Hasło” w panelu)<br>• nazwa konta nie może zawierać spacji<br>• właściciel ma guzik „Podgląd hasła” w panelu (pyta o hasło zalogowanego konta); hasła w bazie są zaszyfrowane, a po 5 złych próbach podgląd blokuje się na 15 minut<br>• przy tworzeniu konta można wybrać prefiks -TS. (wtedy numer ma 2 cyfry, np. -TS.03)<br>• poprawka wyglądu nagłówka na telefonie (przyciski nie nachodzą na pasek)<br>• wersja 0.1: logowanie, czaty, zmiana hasła</div>
@@ -664,7 +689,7 @@ const CHLOG_DLG = `<div id="chlogdlg" class="hidden" style="position:fixed;inset
   </div>
 </div>`;
 
-const REC_DLG = `<div id="recdlg" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:20px">
+const REC_DLG = `<div id="recdlg" class="hidden" style="position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:20px">
   <div style="width:min(100%,360px);background:#14141c;border:1px solid #2a2a36;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:10px;text-align:center">
     <b style="font-size:16px">Odzyskiwanie dostępu</b>
     <div id="recmsg" style="font-size:14px;color:#bbb">Wpisz kod i nowe hasło.</div>
@@ -687,6 +712,12 @@ async function deriveHash(pw){
   return [...new Uint8Array(bits)].map(b=>b.toString(16).padStart(2,'0')).join('');
 }
 async function api(path,opt){const r=await fetch(path,{headers:{'content-type':'application/json'},...opt});const d=await r.json().catch(()=>({}));return {ok:r.ok,status:r.status,d}}
+function updNext(){const b=$('#lnext');if(!b)return;const ok=$('#u').value.trim().length>0&&$('#p').value.length>0;b.disabled=!ok;b.classList.toggle('on',ok);}
+$('#u').addEventListener('input',updNext);
+$('#u').addEventListener('change',updNext);
+$('#p').addEventListener('input',updNext);
+$('#p').addEventListener('change',updNext);
+setTimeout(updNext,50);
 $('#chlogbtn').addEventListener('click',()=>$('#chlogdlg').classList.remove('hidden'));
 $('#chlogclose').addEventListener('click',()=>$('#chlogdlg').classList.add('hidden'));
 $('#lform').addEventListener('submit',async e=>{
@@ -696,7 +727,7 @@ $('#lform').addEventListener('submit',async e=>{
   try{ passhash=await deriveHash(pw); }catch(err){ $('#lerr').textContent='Przeglądarka nie obsługuje bezpiecznego logowania.'; return; }
   const {ok,d}=await api('/api/login',{method:'POST',body:JSON.stringify({username:user,passhash})});
   if(!ok){ $('#lerr').textContent=d.error||'Nie udało się zalogować.'; return; }
-  $('#p').value='';
+  $('#p').value=''; updNext();
   location.href = d.role==='owner' ? '/chatPlus' : (d.role==='admin' ? '/chatForAdmins' : '/chat');
 });
 $('#forgot').addEventListener('click',async()=>{
@@ -727,15 +758,15 @@ function loginPage() {
   return head('SKJ CCS 0.2.2 — logowanie') + `
 <main>
 <div id="login">
-  <div class="logo">SKJ CCS</div>
-  <p class="sub">Cheap Communication Service · wersja 0.2.2</p>
-  <form class="card" id="lform">
-    <input id="u" autocomplete="username" placeholder="Login" value="">
-    <input id="p" type="password" autocomplete="current-password" placeholder="Hasło">
-    <button class="btn" type="submit">Zaloguj</button>
-    <button class="small" id="forgot" type="button" style="background:none;border:0;color:#b4b4c4">Zapomniałem hasła 😭😭😭</button>
-    <button class="small" id="chlogbtn" type="button" style="background:none;border:0;color:#b4b4c4">Changelog</button>
-    <div class="warnbox">Nie odpowiadamy za to co wysyłasz</div>
+  <h1 class="ltitle">Zaloguj</h1>
+  <form id="lform">
+    <input id="u" autocomplete="username" placeholder="login" value="">
+    <input id="p" type="password" autocomplete="current-password" placeholder="hasło">
+    <button class="llink lforgot" id="forgot" type="button">Zapomniałem hasła 😭</button>
+    <button class="llink lchlog" id="chlogbtn" type="button">Changelog</button>
+    <div class="lver">SKJ CCS 0.2.2</div>
+    <button class="lnext" id="lnext" type="submit" disabled>Dalej</button>
+    <div class="ldisc">Nie odpowiadamy za to co wysyłasz</div>
     <div class="err" id="lerr"></div>
   </form>
 </div>
@@ -743,7 +774,7 @@ function loginPage() {
 ` + REC_DLG + CHLOG_DLG + '<script>' + LOGIN_JS + '</script></body></html>';
 }
 
-const PWD_DLG = `<div id="pwddlg" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:20px">
+const PWD_DLG = `<div id="pwddlg" class="hidden" style="position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:20px">
   <div style="width:min(100%,360px);background:#14141c;border:1px solid #2a2a36;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:10px">
     <b style="font-size:16px">Zmień hasło</b>
     <input id="oldpw" type="password" autocomplete="current-password" placeholder="Stare hasło">
@@ -960,7 +991,7 @@ if('Notification' in window && 'PushManager' in window && 'serviceWorker' in nav
 }
 `;
 
-const CODEDLG = `<div id="codedlg" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:20px">
+const CODEDLG = `<div id="codedlg" class="hidden" style="position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:20px">
   <div style="width:min(100%,360px);background:#14141c;border:1px solid #2a2a36;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:12px;text-align:center">
     <b style="font-size:16px">Prośby o reset hasła</b>
     <div style="font-size:14px;color:#bbb">Ktoś zapomniał hasła. Kod dla konta:</div>
@@ -971,7 +1002,7 @@ const CODEDLG = `<div id="codedlg" class="hidden" style="position:fixed;inset:0;
 
 function adminDlg(kind) {
   const own = kind === 'owner';
-  return `<div id="admindlg" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:16px">
+  return `<div id="admindlg" class="hidden" style="position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:16px">
   <div style="width:min(100%,420px);max-height:90vh;overflow:auto;background:#14141c;border:1px solid #2a2a36;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px">
     <b style="font-size:16px">Użytkownicy</b>
     <div id="userlist" style="display:flex;flex-direction:column;gap:8px"></div>
