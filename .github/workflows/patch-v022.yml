@@ -1,0 +1,35 @@
+name: CCS 0.2.2 changelog + version
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/patch-v022.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Patch worker.js
+        run: python3 .github/apply_patch_v22.py
+      - name: Check syntax
+        run: node --check worker.js
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -q .github/workflows/patch-v022.yml .github/apply_patch_v22.py
+          git add worker.js
+          git commit -m "CCS 0.2.2: wpis w changelogu (Wygląd wzorowany na WhatsApp) i wersja 0.2.2 w interfejsie"
+          git push origin main
+      - name: Deploy to Cloudflare
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: 5d7c6abd781d0cb4b3dbd3fed364b5a1
+          wranglerVersion: "4"
+          command: deploy
