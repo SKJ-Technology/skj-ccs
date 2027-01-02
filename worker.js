@@ -494,12 +494,78 @@ header .brandtxt{font-size:26px;font-weight:800;line-height:1.1;background:linea
 #note{font-size:12px;color:#ff8a8a;padding:0 14px 8px;text-align:center;min-height:16px}
 .warnbox{background:#3a2f00;border:1px solid #b8860b;color:#ffd54d;font-weight:700;font-size:13.5px;text-align:center;padding:10px 12px;border-radius:12px;margin-bottom:10px;line-height:1.35}
 .disclaimer{font-size:12px;color:#9a9aac;text-align:center;line-height:1.35;margin-bottom:10px}
-.row .who span{font-size:13px}`;
-function head(title) {
+.row .who span{font-size:13px}
+#app{background:#fff;color:#202124}
+#app input{background:#F1F3F4;border-color:transparent;color:#202124}
+#app input:focus{border-color:#1E8E3E}
+#app .topbar{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 4px;background:#fff;position:relative;flex:0 0 auto}
+#app .topbar .title{font-size:24px;font-weight:700;color:#1E8E3E;letter-spacing:.2px}
+#app .iconbtn{background:none;border:0;padding:6px;color:#5F6368;display:flex;align-items:center;justify-content:center;border-radius:50%}
+#app .iconbtn svg{width:24px;height:24px}
+#app #topmenu{position:absolute;top:48px;right:12px;background:#fff;border:1px solid #E8EAED;border-radius:12px;box-shadow:0 4px 16px rgba(0,0,0,.15);padding:6px 0;min-width:170px;z-index:30;display:flex;flex-direction:column}
+#app #topmenu button{background:none;border:0;text-align:left;padding:11px 16px;font-size:15px;color:#202124}
+#app #topmenu button:active{background:#F1F3F4}
+#app #searchwrap{margin:8px 16px 10px;position:relative;display:flex;align-items:center}
+#app #searchwrap svg{position:absolute;left:14px;width:20px;height:20px;color:#5F6368;pointer-events:none}
+#app #search{width:100%;padding:13px 16px 13px 44px;border-radius:26px;background:#F1F3F4;border:0;color:#202124;font-size:16px}
+#app #search::placeholder{color:#5F6368}
+#app .warnbox{background:#FFF8E1;border:1px solid #F2D68A;color:#8A5300;font-weight:600;font-size:13px;text-align:center;padding:9px 12px;border-radius:12px;margin:0 16px 8px;line-height:1.35}
+#app #chats{gap:0;padding:0 0 8px}
+#app #chatlist{display:flex;flex-direction:column}
+#app .row{display:flex;align-items:center;gap:12px;padding:13px 16px;background:#fff;border:0;border-bottom:1px solid #E8EAED;border-radius:0}
+#app .row:active{background:#F7F8F9}
+#app .row .who{flex:1;min-width:0}
+#app .row .who b{display:block;font-size:16px;font-weight:600;color:#202124}
+#app .row .who span{display:block;color:#5F6368;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+#app .row .when{color:#5F6368;font-size:12.5px;white-space:nowrap;padding-top:0;align-self:flex-start;margin-top:2px}
+#app #fab{position:fixed;right:18px;bottom:calc(84px + env(safe-area-inset-bottom));width:56px;height:56px;border-radius:50%;background:#1E8E3E;color:#fff;border:0;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.25);z-index:20}
+#app #fab svg{width:26px;height:26px}
+#app #newbar{position:fixed;left:12px;right:12px;bottom:calc(150px + env(safe-area-inset-bottom));background:#fff;border:1px solid #E8EAED;border-radius:16px;box-shadow:0 4px 16px rgba(0,0,0,.15);padding:10px;display:flex;gap:8px;z-index:25;flex-wrap:wrap}
+#app #newbar input{flex:1;background:#F1F3F4;border-radius:24px;border:0;padding:12px 16px;color:#202124}
+#app #newbar #newbtn{background:#1E8E3E;color:#fff;border:0;border-radius:24px;padding:10px 16px;font-weight:600}
+#app #note{width:100%;font-size:12px;color:#B3261E;text-align:center;padding:0;min-height:0}
+#app #note:empty{display:none}
+#app #bottomnav{display:flex;justify-content:space-around;align-items:center;background:#fff;border-top:1px solid #E8EAED;padding:6px 12px calc(6px + env(safe-area-inset-bottom));flex:0 0 auto}
+#app #bottomnav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 8px;background:none;border:0;color:#5F6368;font-size:12px;font-weight:600;border-radius:16px}
+#app #bottomnav button svg{width:22px;height:22px}
+#app #bottomnav button.on{color:#0B6B2F}
+#app #bottomnav button.on svg{background:#C4EED0;border-radius:16px;padding:5px 20px;box-sizing:content-box}
+#app #settings{flex:1;min-height:0;overflow-y:auto;padding:0;display:flex;flex-direction:column;background:#fff}
+#app .sbar{display:flex;align-items:center;gap:14px;padding:14px 16px;flex:0 0 auto}
+#app .sbar button{background:none;border:0;color:#202124;font-size:22px;padding:2px 6px;display:flex;align-items:center}
+#app .sbar h2{font-size:22px;font-weight:500;margin:0;color:#202124}
+#app .srow2{display:flex;align-items:center;gap:16px;width:100%;text-align:left;padding:16px;background:#fff;border:0;border-bottom:1px solid #E8EAED;color:#202124;font-size:16px}
+#app .srow2:active{background:#F7F8F9}
+#app .srow2 svg{width:24px;height:24px;color:#5F6368;flex:0 0 auto}
+#app .srow2 .stx{flex:1;min-width:0}
+#app .srow2 .stt{display:block;font-size:16px;color:#202124}
+#app .srow2 .sts{display:block;font-size:13px;color:#5F6368;margin-top:2px;line-height:1.35}
+#app .srow2 .chev{color:#5F6368;font-size:20px}
+#app .srow2.danger .stt{color:#B3261E}
+#app .empty{color:#5F6368}
+#app .small{padding:8px 12px;border-radius:18px;border:1px solid #DADCE0;background:#fff;color:#0B6B2F;font-size:13px;font-weight:600}
+#app .switch .slider{background:#DADCE0}
+#app .switch .slider:before{background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+#app .switch input:checked + .slider{background:#1E8E3E}
+#app .switch input:checked + .slider:before{background:#fff}
+#app #chatview{background:#fff}
+#app .chatbar{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid #E8EAED;background:#fff;flex:0 0 auto}
+#app .chatbar button{background:none;border:0;color:#202124;font-size:22px;padding:2px 6px}
+#app .chatbar b{font-size:16px;font-weight:600;color:#202124}
+#app #msgs{padding:12px}
+#app .msg{font-size:15px;line-height:1.4}
+#app .msg.out{background:#1E8E3E;color:#fff}
+#app .msg.in{background:#F1F3F4;color:#202124}
+#app .msg .meta{font-size:10.5px;opacity:.7}
+#app #bar{background:#fff;border-top:1px solid #E8EAED;padding:8px 10px calc(8px + env(safe-area-inset-bottom));align-items:center}
+#app #bar input{flex:1;border-radius:24px;background:#F1F3F4;border:0;padding:12px 18px;color:#202124}
+#app #send{width:46px;height:46px;border-radius:50%;background:#1E8E3E;color:#fff;border:0;font-size:18px;font-weight:700;flex:0 0 auto}
+`;
+function head(title, light) {
   return `<!DOCTYPE html>
 <html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>${title}</title>
-<meta name="theme-color" content="#0b0b0f">
+<meta name="theme-color" content="${light ? '#ffffff' : '#0b0b0f'}">
 <meta name="description" content="SKJ CCS — prosty komunikator po numerze: czaty, konta i książka adresowa. Numer zamiast telefonu, np. -PL.000000001.">
 <meta name="robots" content="index, follow">
 <link rel="canonical" href="https://ccs.skj-tech.online/">
@@ -516,7 +582,7 @@ function head(title) {
 const CHLOG_DLG = `<div id="chlogdlg" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:16px">
   <div style="width:min(100%,400px);max-height:85vh;overflow:auto;background:#14141c;border:1px solid #2a2a36;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:8px">
     <b style="font-size:16px">Changelog</b>
-    <div style="font-size:14px;color:#bbb;line-height:1.5"><b>0.2.1</b> — Większe zabezpieczenia przed wyciekami! Od teraz konta mają inne interfejsy i pliki niż konta administratorów<br>• czat długi przewija się w okienku czatu, a nie rozciąga strony<br>• nowa wiadomość podnosi czat na górę listy<br>• status pod ostatnią wysłaną wiadomością: wysyłanie / wysłano / dostarczono / przeczytano (odświeżanie co 15 s)<br>• wiadomości i liczniki w bazie D1; dzienny limit 300 wiadomości i jego licznik usunięte<br>• odświeżanie co 15 s zamiast co 3 s i mniej odczytów z bazy<br>• powiadomienia push w PWA, gdy przyjdzie nowa wiadomość (przycisk «Powiadomienia» w nagłówku)<br>• ostrzeżenie nad czatem: nie podawaj nikomu danych osobowych<br>• komunikat «Nie odpowiadamy za to co wysyłasz» na logowaniu i przy wyborze czatu<br>• nowy wygląd listy czatów: wyszukiwarka, ostrzeżenia pod nią, dolna nawigacja i ekran Ustawień (bez awatarów)<br><br><b>0.2</b> — pierwsza aktualizacja<br>• konta i książka adresowa w bazie (nie w kodzie)<br>• panel „Zarządzaj użytkownikami” dla Test1 i adminów: tworzenie kont z numerem -PL.000000001, usuwanie, role Admin i Właściciel<br>• odzyskiwanie hasła kodem widocznym tylko na koncie Test1<br>• PWA — można zainstalować jako aplikację<br>• wysłane wiadomości czekające na serwer nie znikają po odświeżeniu<br>• tworzenie konta z własnym hasłem (wpisywanym dwa razy)<br>• prośby o reset hasła widzą wszyscy admini i właściciele<br>• nazwa czatu: numer • nazwa użytkownika<br>• admin/właściciel może zmienić hasło innemu kontu (przycisk „Hasło” w panelu)<br>• nazwa konta nie może zawierać spacji<br>• właściciel ma guzik „Podgląd hasła” w panelu (pyta o hasło zalogowanego konta); hasła w bazie są zaszyfrowane, a po 5 złych próbach podgląd blokuje się na 15 minut<br>• przy tworzeniu konta można wybrać prefiks -TS. (wtedy numer ma 2 cyfry, np. -TS.03)<br>• poprawka wyglądu nagłówka na telefonie (przyciski nie nachodzą na pasek)<br>• wersja 0.1: logowanie, czaty, zmiana hasła</div>
+    <div style="font-size:14px;color:#bbb;line-height:1.5"><b>0.2.1</b> — Większe zabezpieczenia przed wyciekami! Od teraz konta mają inne interfejsy i pliki niż konta administratorów<br>• jasny wygląd 1:1 jak w mockupie: zielony nagłówek, wyszukiwarka, dolna nawigacja, menu trzech kropek i ekran Ustawień<br>• czat długi przewija się w okienku czatu, a nie rozciąga strony<br>• nowa wiadomość podnosi czat na górę listy<br>• status pod ostatnią wysłaną wiadomością: wysyłanie / wysłano / dostarczono / przeczytano (odświeżanie co 15 s)<br>• wiadomości i liczniki w bazie D1; dzienny limit 300 wiadomości i jego licznik usunięte<br>• odświeżanie co 15 s zamiast co 3 s i mniej odczytów z bazy<br>• powiadomienia push w PWA, gdy przyjdzie nowa wiadomość (przycisk «Powiadomienia» w nagłówku)<br>• ostrzeżenie nad czatem: nie podawaj nikomu danych osobowych<br>• komunikat «Nie odpowiadamy za to co wysyłasz» na logowaniu i przy wyborze czatu<br>• nowy wygląd listy czatów: wyszukiwarka, ostrzeżenia pod nią, dolna nawigacja i ekran Ustawień (bez awatarów)<br><br><b>0.2</b> — pierwsza aktualizacja<br>• konta i książka adresowa w bazie (nie w kodzie)<br>• panel „Zarządzaj użytkownikami” dla Test1 i adminów: tworzenie kont z numerem -PL.000000001, usuwanie, role Admin i Właściciel<br>• odzyskiwanie hasła kodem widocznym tylko na koncie Test1<br>• PWA — można zainstalować jako aplikację<br>• wysłane wiadomości czekające na serwer nie znikają po odświeżeniu<br>• tworzenie konta z własnym hasłem (wpisywanym dwa razy)<br>• prośby o reset hasła widzą wszyscy admini i właściciele<br>• nazwa czatu: numer • nazwa użytkownika<br>• admin/właściciel może zmienić hasło innemu kontu (przycisk „Hasło” w panelu)<br>• nazwa konta nie może zawierać spacji<br>• właściciel ma guzik „Podgląd hasła” w panelu (pyta o hasło zalogowanego konta); hasła w bazie są zaszyfrowane, a po 5 złych próbach podgląd blokuje się na 15 minut<br>• przy tworzeniu konta można wybrać prefiks -TS. (wtedy numer ma 2 cyfry, np. -TS.03)<br>• poprawka wyglądu nagłówka na telefonie (przyciski nie nachodzą na pasek)<br>• wersja 0.1: logowanie, czaty, zmiana hasła</div>
     <button class="small" id="chlogclose" type="button">Zamknij</button>
   </div>
 </div>`;
@@ -652,8 +718,8 @@ function renderList(){
     row.addEventListener('click',()=>openChat(p));
     box.appendChild(row);
   }
-  if(!ps.length) box.innerHTML='<p style="color:#a6a6b8;font-size:13px;text-align:center;margin:16px 0">Brak czatów. Wpisz numer i zrób nowy czat.</p>';
-  else if(!shown.length) box.innerHTML='<p style="color:#a6a6b8;font-size:13px;text-align:center;margin:16px 0">Brak wyników.</p>';
+  if(!ps.length) box.innerHTML='<p style="color:#5F6368;font-size:14px;text-align:center;margin:24px 0">Brak czatów. Kliknij zielony przycisk, żeby zrobić nowy czat.</p>';
+  else if(!shown.length) box.innerHTML='<p style="color:#5F6368;font-size:14px;text-align:center;margin:24px 0">Brak wyników.</p>';
 }
 function renderChat(){
   const m=$('#msgs'); m.innerHTML='';
@@ -681,11 +747,15 @@ function showView(v){
   $('#bottomnav').classList.toggle('hidden', v!=='chats' && v!=='settings');
   $('#navChats').classList.toggle('on', v==='chats');
   $('#navSettings').classList.toggle('on', v==='settings');
+  const tb=$('#topbar'); if(tb) tb.classList.toggle('hidden', v!=='chats');
+  const nb=$('#newbar'); if(nb) nb.classList.add('hidden');
   $('#blockedscreen').classList.add('hidden');
+  $('#settingsaccount').classList.add('hidden');
+  $('#settingsnotif').classList.add('hidden');
   $('#settingsmain').classList.remove('hidden');
   if(v==='chats') renderList();
 }
-function openChat(p){ PEER=p; $('#peer').textContent=label(p); $('#chatview').classList.remove('hidden'); $('#chats').classList.add('hidden'); $('#settings').classList.add('hidden'); $('#bottomnav').classList.add('hidden'); renderChat(); MARKED[p]=lastIncomingId(p); markSeen(p); }
+function openChat(p){ PEER=p; $('#peer').textContent=label(p); $('#chatview').classList.remove('hidden'); $('#chats').classList.add('hidden'); $('#settings').classList.add('hidden'); $('#bottomnav').classList.add('hidden'); $('#topbar').classList.add('hidden'); $('#newbar').classList.add('hidden'); renderChat(); MARKED[p]=lastIncomingId(p); markSeen(p); }
 function backToList(){ showView('chats'); }
 async function refresh(){
   const {ok,d}=await api('/api/state');
@@ -721,6 +791,17 @@ $('#out').addEventListener('click',async()=>{ await api('/api/logout',{method:'P
 $('#search').addEventListener('input',renderList);
 $('#navChats').addEventListener('click',()=>showView('chats'));
 $('#navSettings').addEventListener('click',()=>showView('settings'));
+$('#menubtn').addEventListener('click',e=>{ e.stopPropagation(); $('#topmenu').classList.toggle('hidden'); });
+document.addEventListener('click',e=>{ const m=$('#topmenu'); if(m && !m.classList.contains('hidden') && !e.target.closest('#topmenu') && !e.target.closest('#menubtn')) m.classList.add('hidden'); });
+$('#menuSettings').addEventListener('click',()=>{ $('#topmenu').classList.add('hidden'); showView('settings'); });
+$('#menuChangelog').addEventListener('click',()=>{ $('#topmenu').classList.add('hidden'); $('#chlogdlg').classList.remove('hidden'); });
+$('#menuLogout').addEventListener('click',()=>{ $('#topmenu').classList.add('hidden'); $('#out').click(); });
+$('#settingsback').addEventListener('click',()=>showView('chats'));
+$('#setAccountBtn').addEventListener('click',()=>{ $('#settingsmain').classList.add('hidden'); $('#settingsaccount').classList.remove('hidden'); });
+$('#accountback').addEventListener('click',()=>{ $('#settingsaccount').classList.add('hidden'); $('#settingsmain').classList.remove('hidden'); });
+$('#setNotifBtn').addEventListener('click',()=>{ $('#settingsmain').classList.add('hidden'); $('#settingsnotif').classList.remove('hidden'); });
+$('#notifback').addEventListener('click',()=>{ $('#settingsnotif').classList.add('hidden'); $('#settingsmain').classList.remove('hidden'); });
+$('#fab').addEventListener('click',()=>{ const nb=$('#newbar'); nb.classList.toggle('hidden'); if(!nb.classList.contains('hidden')) $('#newnum').focus(); });
 $('#blockedbtn').addEventListener('click',()=>{ $('#settingsmain').classList.add('hidden'); $('#blockedscreen').classList.remove('hidden'); });
 $('#blockedback').addEventListener('click',()=>{ $('#blockedscreen').classList.add('hidden'); $('#settingsmain').classList.remove('hidden'); });
 (function(){ const st=$('#soundtog'); try{ st.checked=soundOn(); }catch(e){} st.addEventListener('change',()=>{ try{ localStorage.setItem('ccs_sound', st.checked?'1':'0'); }catch(e){} if(st.checked) beep(); }); })();
@@ -932,45 +1013,88 @@ function appPage(kind) {
   const admin = kind !== 'chat';
   const owner = kind === 'owner';
   const title = owner ? 'SKJ CCS 0.2.1 — panel właściciela' : (admin ? 'SKJ CCS 0.2.1 — panel administratora' : 'SKJ CCS 0.2.1 — czat');
-  return head(title) + `
+  return head(title, true) + `
 <main>
 <div id="app">
-  <header><b class="brand"><span class="brandtxt">SKJ CCS</span><span class="num" id="me"></span></b></header>
+  <div id="topbar" class="topbar">
+    <span class="title">SKJ CCS</span>
+    <button class="iconbtn" id="menubtn" type="button" aria-label="Menu"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>
+    <div id="topmenu" class="hidden">
+      <button id="menuSettings" type="button">Ustawienia</button>
+      <button id="menuChangelog" type="button">Changelog</button>
+      <button id="menuLogout" type="button">Wyloguj</button>
+    </div>
+  </div>
   <div id="chats">
     <div id="searchwrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><line x1="16.5" y1="16.5" x2="21" y2="21"></line></svg><input id="search" placeholder="Szukaj" autocomplete="off" aria-label="Szukaj czatów"></div>
     <div class="warnbox">⚠️ Nie podawaj NIKOMU danych osobowych! Nie do tego jest ta platforma! To może wyciec!</div>
     <div class="warnbox">Nie odpowiadamy za to co wysyłasz</div>
-    <div id="chatlist" style="display:flex;flex-direction:column;gap:8px"></div>
-    <div class="newbar">
+    <div id="chatlist"></div>
+    <button id="fab" type="button" aria-label="Nowy czat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-12.2 7.6L3 21l1.9-5.8A8.5 8.5 0 1 1 21 11.5z"/><line x1="12" y1="8" x2="12" y2="15"/><line x1="8.5" y1="11.5" x2="15.5" y2="11.5"/></svg></button>
+    <div id="newbar" class="hidden">
       <input id="newnum" placeholder="Numer, np. -TS.02" autocomplete="off" autocapitalize="characters">
-      <button class="small" id="newbtn" type="button">Nowy czat</button>
+      <button id="newbtn" type="button">Nowy czat</button>
+      <div id="note"></div>
     </div>
-    <div id="note"></div>
   </div>
   <div id="settings" class="hidden">
     <div id="settingsmain">
-      <h2 class="stitle">Ustawienia</h2>
-      <div class="sgroup">Konto</div>
-      <button class="srow" id="pwdbtn" type="button">Zmień hasło</button>
-      ` + (admin ? '<button class="srow hidden" id="admbtn" type="button">Zarządzaj użytkownikami</button>' : '') + `
-      <button class="srow danger" id="out" type="button">Wyloguj</button>
-      <div class="sgroup">Prywatność</div>
-      <button class="srow" id="blockedbtn" type="button">Zablokowane konta</button>
-      <div class="sgroup">Powiadomienia</div>
-      <div class="srow"><span>Powiadomienia push</span><button class="small hidden" id="pushbtn" type="button">Powiadomienia</button></div>
-      <div class="srow"><span>Dzwonki wiadomości</span><label class="switch"><input type="checkbox" id="soundtog" checked><span class="slider"></span></label></div>
-      <div class="sgroup">Inne</div>
-      <button class="srow" id="chlogbtn2" type="button">Changelog</button>
-      <div style="font-size:12px;color:#6a6a7a;text-align:center;margin:10px 0 4px">SKJ CCS 0.2.1</div>
+      <div class="sbar"><button id="settingsback" type="button" aria-label="Wróć">←</button><h2>Ustawienia</h2></div>
+      <button class="srow2" id="setAccountBtn" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3 20 3"/><path d="M15 8l2.5 2.5"/><path d="M18 5l2.5 2.5"/></svg>
+        <span class="stx"><span class="stt">Konto</span><span class="sts">Zmień hasło, zarządzaj użytkownikami</span></span>
+        <span class="chev">›</span>
+      </button>
+      <button class="srow2" id="blockedbtn" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+        <span class="stx"><span class="stt">Prywatność</span><span class="sts">Zablokowane konta</span></span>
+        <span class="chev">›</span>
+      </button>
+      <button class="srow2" id="setNotifBtn" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+        <span class="stx"><span class="stt">Powiadomienia</span><span class="sts">Dzwonki wiadomości</span></span>
+        <span class="chev">›</span>
+      </button>
+      <button class="srow2" id="chlogbtn2" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></svg>
+        <span class="stx"><span class="stt">Changelog</span></span>
+      </button>
+      <button class="srow2 danger" id="out" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/></svg>
+        <span class="stx"><span class="stt">Wyloguj</span></span>
+      </button>
+      <div style="font-size:12px;color:#9AA0A6;text-align:center;margin:18px 0 8px">SKJ CCS 0.2.1</div>
+    </div>
+    <div id="settingsaccount" class="hidden">
+      <div class="sbar"><button id="accountback" type="button" aria-label="Wróć">←</button><h2>Konto</h2></div>
+      <div id="me" style="padding:4px 16px 14px;color:#5F6368;font-size:14px"></div>
+      <button class="srow2" id="pwdbtn" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+        <span class="stx"><span class="stt">Zmień hasło</span></span>
+      </button>
+      ` + (admin ? '<button class="srow2 hidden" id="admbtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 5.2a3.5 3.5 0 0 1 0 5.6"/><path d="M17.5 14.3A6.5 6.5 0 0 1 21.5 20"/></svg><span class="stx"><span class="stt">Zarządzaj użytkownikami</span></span></button>' : '') + `
     </div>
     <div id="blockedscreen" class="hidden">
-      <button class="srow" id="blockedback" type="button">← Zablokowane konta</button>
-      <p class="empty">Brak zablokowanych kont</p>
+      <div class="sbar"><button id="blockedback" type="button" aria-label="Wróć">←</button><h2>Zablokowane konta</h2></div>
+      <p class="empty" style="font-size:14px;text-align:center;margin:28px 0">Brak zablokowanych kont</p>
+    </div>
+    <div id="settingsnotif" class="hidden">
+      <div class="sbar"><button id="notifback" type="button" aria-label="Wróć">←</button><h2>Powiadomienia</h2></div>
+      <div class="srow2" style="cursor:default">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+        <span class="stx"><span class="stt">Powiadomienia push</span><span class="sts">Nowa wiadomość, gdy apka jest w tle</span></span>
+        <button class="small hidden" id="pushbtn" type="button">Powiadomienia</button>
+      </div>
+      <div class="srow2" style="cursor:default">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+        <span class="stx"><span class="stt">Dzwonki wiadomości</span><span class="sts">Krótki dźwięk przy nowej wiadomości</span></span>
+        <label class="switch"><input type="checkbox" id="soundtog" checked><span class="slider"></span></label>
+      </div>
     </div>
   </div>
   <div id="chatview" class="hidden">
-    <div style="display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid #22222e;background:#101018">
-      <button class="small" id="back">←</button><b id="peer" style="font-size:15px"></b>
+    <div class="chatbar">
+      <button id="back" type="button" aria-label="Wróć">←</button><b id="peer"></b>
     </div>
     <div id="msgs"></div>
     <div id="bar">
