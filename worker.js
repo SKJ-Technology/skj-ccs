@@ -448,9 +448,31 @@ input:focus{border-color:#6ea8fe}
 .btn{padding:13px;border:0;border-radius:12px;background:linear-gradient(135deg,#6ea8fe,#c084fc);color:#111;font-weight:700}
 .err{color:#ff8a8a;font-size:13px;min-height:18px;text-align:center}
 #app{display:flex;flex-direction:column;flex:1;min-height:0;height:100%}
-header{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:12px 14px;background:#101018;border-bottom:1px solid #22222e}
-header b{flex:1 1 100%;font-size:15px}
+header{display:flex;align-items:center;gap:8px;padding:12px 16px;background:#101018;border-bottom:1px solid #22222e;flex:0 0 auto}
+header .brand{display:flex;flex-direction:column;min-width:0;flex:1}
+header .brandtxt{font-size:26px;font-weight:800;line-height:1.1;background:linear-gradient(135deg,#6ea8fe,#c084fc);-webkit-background-clip:text;background-clip:text;color:transparent}
 .num{color:#a6a6b8;font-size:12px;font-weight:400;display:block}
+#searchwrap{position:relative;display:flex;align-items:center}
+#searchwrap svg{position:absolute;left:13px;width:18px;height:18px;color:#8a8a9c;pointer-events:none}
+#search{padding-left:38px;border-radius:999px;background:#191922}
+#bottomnav{display:flex;border-top:1px solid #22222e;background:#101018;flex:0 0 auto;padding-bottom:env(safe-area-inset-bottom)}
+#bottomnav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 6px 7px;background:none;border:0;color:#8a8a9c;font-size:12px;font-weight:600}
+#bottomnav button.on{color:#6ea8fe}
+#bottomnav svg{width:22px;height:22px}
+#settings{flex:1;min-height:0;overflow-y:auto;padding:12px;display:flex;flex-direction:column}
+.stitle{font-size:20px;font-weight:800;margin:2px 4px 6px}
+.sgroup{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:#8a8a9c;margin:14px 4px 6px;font-weight:700}
+.srow{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:left;padding:14px;border-radius:12px;background:#14141c;border:1px solid #22222e;color:#e9e9f0;font-size:15px;margin:0 0 8px}
+.srow:active{background:#1b1b26}
+.srow.danger{color:#ff8a8a}
+.empty{color:#a6a6b8;font-size:13px;text-align:center;margin:24px 0}
+.switch{position:relative;display:inline-block;width:46px;height:26px;flex:0 0 auto}
+.switch input{opacity:0;width:0;height:0;position:absolute}
+.switch .slider{position:absolute;inset:0;background:#2a2a36;border-radius:999px;transition:.15s;cursor:pointer}
+.switch .slider:before{content:"";position:absolute;width:20px;height:20px;left:3px;top:3px;border-radius:50%;background:#c9c9d6;transition:.15s}
+.switch input:checked + .slider{background:linear-gradient(135deg,#6ea8fe,#c084fc)}
+.switch input:checked + .slider:before{transform:translateX(20px);background:#111}
+.row .when{color:#9a9aac;font-size:11.5px;white-space:nowrap;padding-top:2px}
 .small{padding:8px 12px;border-radius:9px;border:1px solid #33333f;background:#191922;color:#bbb;font-size:13px}
 #chats{flex:1;min-height:0;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
 .row{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:12px;background:#14141c;border:1px solid #22222e}
@@ -471,7 +493,8 @@ header b{flex:1 1 100%;font-size:15px}
 #send{width:52px;flex:0 0 auto;border:0;border-radius:12px;background:linear-gradient(135deg,#6ea8fe,#c084fc);color:#111;font-weight:800}
 #note{font-size:12px;color:#ff8a8a;padding:0 14px 8px;text-align:center;min-height:16px}
 .warnbox{background:#3a2f00;border:1px solid #b8860b;color:#ffd54d;font-weight:700;font-size:13.5px;text-align:center;padding:10px 12px;border-radius:12px;margin-bottom:10px;line-height:1.35}
-.disclaimer{font-size:12px;color:#9a9aac;text-align:center;line-height:1.35;margin-bottom:10px}`;
+.disclaimer{font-size:12px;color:#9a9aac;text-align:center;line-height:1.35;margin-bottom:10px}
+.row .who span{font-size:13px}`;
 function head(title) {
   return `<!DOCTYPE html>
 <html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -493,7 +516,7 @@ function head(title) {
 const CHLOG_DLG = `<div id="chlogdlg" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:16px">
   <div style="width:min(100%,400px);max-height:85vh;overflow:auto;background:#14141c;border:1px solid #2a2a36;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:8px">
     <b style="font-size:16px">Changelog</b>
-    <div style="font-size:14px;color:#bbb;line-height:1.5"><b>0.2.1</b> — Większe zabezpieczenia przed wyciekami! Od teraz konta mają inne interfejsy i pliki niż konta administratorów<br>• czat długi przewija się w okienku czatu, a nie rozciąga strony<br>• nowa wiadomość podnosi czat na górę listy<br>• status pod ostatnią wysłaną wiadomością: wysyłanie / wysłano / dostarczono / przeczytano (odświeżanie co 15 s)<br>• wiadomości i liczniki w bazie D1; dzienny limit 300 wiadomości i jego licznik usunięte<br>• odświeżanie co 15 s zamiast co 3 s i mniej odczytów z bazy<br>• powiadomienia push w PWA, gdy przyjdzie nowa wiadomość (przycisk «Powiadomienia» w nagłówku)<br>• ostrzeżenie nad czatem: nie podawaj nikomu danych osobowych<br>• komunikat «Nie odpowiadamy za to co wysyłasz» na logowaniu i przy wyborze czatu<br><br><b>0.2</b> — pierwsza aktualizacja<br>• konta i książka adresowa w bazie (nie w kodzie)<br>• panel „Zarządzaj użytkownikami” dla Test1 i adminów: tworzenie kont z numerem -PL.000000001, usuwanie, role Admin i Właściciel<br>• odzyskiwanie hasła kodem widocznym tylko na koncie Test1<br>• PWA — można zainstalować jako aplikację<br>• wysłane wiadomości czekające na serwer nie znikają po odświeżeniu<br>• tworzenie konta z własnym hasłem (wpisywanym dwa razy)<br>• prośby o reset hasła widzą wszyscy admini i właściciele<br>• nazwa czatu: numer • nazwa użytkownika<br>• admin/właściciel może zmienić hasło innemu kontu (przycisk „Hasło” w panelu)<br>• nazwa konta nie może zawierać spacji<br>• właściciel ma guzik „Podgląd hasła” w panelu (pyta o hasło zalogowanego konta); hasła w bazie są zaszyfrowane, a po 5 złych próbach podgląd blokuje się na 15 minut<br>• przy tworzeniu konta można wybrać prefiks -TS. (wtedy numer ma 2 cyfry, np. -TS.03)<br>• poprawka wyglądu nagłówka na telefonie (przyciski nie nachodzą na pasek)<br>• wersja 0.1: logowanie, czaty, zmiana hasła</div>
+    <div style="font-size:14px;color:#bbb;line-height:1.5"><b>0.2.1</b> — Większe zabezpieczenia przed wyciekami! Od teraz konta mają inne interfejsy i pliki niż konta administratorów<br>• czat długi przewija się w okienku czatu, a nie rozciąga strony<br>• nowa wiadomość podnosi czat na górę listy<br>• status pod ostatnią wysłaną wiadomością: wysyłanie / wysłano / dostarczono / przeczytano (odświeżanie co 15 s)<br>• wiadomości i liczniki w bazie D1; dzienny limit 300 wiadomości i jego licznik usunięte<br>• odświeżanie co 15 s zamiast co 3 s i mniej odczytów z bazy<br>• powiadomienia push w PWA, gdy przyjdzie nowa wiadomość (przycisk «Powiadomienia» w nagłówku)<br>• ostrzeżenie nad czatem: nie podawaj nikomu danych osobowych<br>• komunikat «Nie odpowiadamy za to co wysyłasz» na logowaniu i przy wyborze czatu<br>• nowy wygląd listy czatów: wyszukiwarka, ostrzeżenia pod nią, dolna nawigacja i ekran Ustawień (bez awatarów)<br><br><b>0.2</b> — pierwsza aktualizacja<br>• konta i książka adresowa w bazie (nie w kodzie)<br>• panel „Zarządzaj użytkownikami” dla Test1 i adminów: tworzenie kont z numerem -PL.000000001, usuwanie, role Admin i Właściciel<br>• odzyskiwanie hasła kodem widocznym tylko na koncie Test1<br>• PWA — można zainstalować jako aplikację<br>• wysłane wiadomości czekające na serwer nie znikają po odświeżeniu<br>• tworzenie konta z własnym hasłem (wpisywanym dwa razy)<br>• prośby o reset hasła widzą wszyscy admini i właściciele<br>• nazwa czatu: numer • nazwa użytkownika<br>• admin/właściciel może zmienić hasło innemu kontu (przycisk „Hasło” w panelu)<br>• nazwa konta nie może zawierać spacji<br>• właściciel ma guzik „Podgląd hasła” w panelu (pyta o hasło zalogowanego konta); hasła w bazie są zaszyfrowane, a po 5 złych próbach podgląd blokuje się na 15 minut<br>• przy tworzeniu konta można wybrać prefiks -TS. (wtedy numer ma 2 cyfry, np. -TS.03)<br>• poprawka wyglądu nagłówka na telefonie (przyciski nie nachodzą na pasek)<br>• wersja 0.1: logowanie, czaty, zmiana hasła</div>
     <button class="small" id="chlogclose" type="button">Zamknij</button>
   </div>
 </div>`;
@@ -591,7 +614,7 @@ const PWD_DLG = `<div id="pwddlg" class="hidden" style="position:fixed;inset:0;b
 
 const COMMON_JS = `
 const $=s=>document.querySelector(s);
-let ME=null, PEER=null, MSGS=[], PENDING=[], NAMES={}, ROLE='user', USERLIST=[], LASTCODE=null, STATUS={}, SEENINIT=false, MARKED={};
+let ME=null, PEER=null, MSGS=[], PENDING=[], NAMES={}, ROLE='user', USERLIST=[], LASTCODE=null, STATUS={}, SEENINIT=false, MARKED={}, LASTIN=null, SOUNDREADY=false;
 function label(p){ return NAMES[p] ? p+' • '+NAMES[p] : p; }
 function esc(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 async function api(path,opt){const r=await fetch(path,{headers:{'content-type':'application/json'},...opt});const d=await r.json().catch(()=>({}));return {ok:r.ok,status:r.status,d}}
@@ -603,6 +626,10 @@ async function deriveHash(pw){
   return [...new Uint8Array(bits)].map(b=>b.toString(16).padStart(2,'0')).join('');
 }
 function time(ts){return new Date(ts).toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'})}
+function listTime(ts){const d=new Date(ts||Date.now()),n=new Date();const a=new Date(n.getFullYear(),n.getMonth(),n.getDate()),b=new Date(d.getFullYear(),d.getMonth(),d.getDate());const days=Math.round((a-b)/86400000);if(days===0)return time(ts);if(days===1)return 'Wczoraj';return d.toLocaleDateString('pl-PL',{day:'2-digit',month:'2-digit',year:'numeric'});}
+function lastIncomingAny(){let best=null;for(const m of MSGS){if(m.from===ME.number)continue;if(!best||m.ts>=best.ts)best=m;}return best;}
+function soundOn(){try{return localStorage.getItem('ccs_sound')!=='0';}catch(e){return true;}}
+function beep(){if(!soundOn())return;try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;const ac=window.__ac||(window.__ac=new AC());if(ac.state==='suspended')ac.resume().catch(()=>{});const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=880;g.gain.value=0.08;o.connect(g);g.connect(ac.destination);const t=ac.currentTime;o.start(t);g.gain.setValueAtTime(0.08,t);g.gain.exponentialRampToValueAtTime(0.001,t+0.25);o.stop(t+0.27);}catch(e){}}
 function partner(m){ return m.from===ME.number ? m.to : m.from; }
 function peers(){
   const last={};
@@ -616,14 +643,17 @@ function savePending(){ try{ localStorage.setItem('ccs_pending_'+ME.number, JSON
 function renderList(){
   const box=$('#chatlist'); box.innerHTML='';
   const ps=peers();
-  for(const p of ps){
+  const q=(($('#search')&&$('#search').value)||'').trim().toLowerCase();
+  const shown=q?ps.filter(p=>label(p).toLowerCase().includes(q)):ps;
+  for(const p of shown){
     const last=[...MSGS].reverse().find(m=>partner(m)===p);
     const row=document.createElement('div'); row.className='row';
-    row.innerHTML='<div class="who"><b>'+esc(label(p))+'</b><span>'+esc(last?last.text:'')+'</span></div><span style="color:#9a9aac;font-size:11px">'+(last?time(last.ts):'')+'</span>';
+    row.innerHTML='<div class="who"><b>'+esc(label(p))+'</b><span>'+esc(last?last.text:'')+'</span></div><span class="when">'+(last?listTime(last.ts):'')+'</span>';
     row.addEventListener('click',()=>openChat(p));
     box.appendChild(row);
   }
   if(!ps.length) box.innerHTML='<p style="color:#a6a6b8;font-size:13px;text-align:center;margin:16px 0">Brak czatów. Wpisz numer i zrób nowy czat.</p>';
+  else if(!shown.length) box.innerHTML='<p style="color:#a6a6b8;font-size:13px;text-align:center;margin:16px 0">Brak wyników.</p>';
 }
 function renderChat(){
   const m=$('#msgs'); m.innerHTML='';
@@ -643,8 +673,20 @@ function renderChat(){
   }
   m.scrollTop=m.scrollHeight;
 }
-function openChat(p){ PEER=p; $('#peer').textContent=label(p); $('#chatview').classList.remove('hidden'); $('#chats').classList.add('hidden'); renderChat(); MARKED[p]=lastIncomingId(p); markSeen(p); }
-function backToList(){ PEER=null; $('#chatview').classList.add('hidden'); $('#chats').classList.remove('hidden'); renderList(); }
+function showView(v){
+  PEER=null;
+  $('#chatview').classList.add('hidden');
+  $('#chats').classList.toggle('hidden', v!=='chats');
+  $('#settings').classList.toggle('hidden', v!=='settings');
+  $('#bottomnav').classList.toggle('hidden', v!=='chats' && v!=='settings');
+  $('#navChats').classList.toggle('on', v==='chats');
+  $('#navSettings').classList.toggle('on', v==='settings');
+  $('#blockedscreen').classList.add('hidden');
+  $('#settingsmain').classList.remove('hidden');
+  if(v==='chats') renderList();
+}
+function openChat(p){ PEER=p; $('#peer').textContent=label(p); $('#chatview').classList.remove('hidden'); $('#chats').classList.add('hidden'); $('#settings').classList.add('hidden'); $('#bottomnav').classList.add('hidden'); renderChat(); MARKED[p]=lastIncomingId(p); markSeen(p); }
+function backToList(){ showView('chats'); }
 async function refresh(){
   const {ok,d}=await api('/api/state');
   if(!ok || !d.user){ location.href='/'; return; }
@@ -658,8 +700,9 @@ async function refresh(){
   MSGS.sort((a,b)=>a.ts-b.ts);
   savePending();
   ROLE=d.role||'user';
-  $('#me').textContent=' · '+d.user.number+' ('+d.user.username+')'+(ROLE==='owner'?' · właściciel':(ROLE==='admin'?' · admin':''));
+  $('#me').textContent=d.user.number+' ('+d.user.username+')'+(ROLE==='owner'?' · właściciel':(ROLE==='admin'?' · admin':''));
   STATUS=d.status||{};
+  { const li2=lastIncomingAny(); if(SOUNDREADY && li2 && LASTIN && li2.id!==LASTIN) beep(); if(li2) LASTIN=li2.id; SOUNDREADY=true; }
   if(!SEENINIT){ SEENINIT=true; markSeen(PEER||null); }
   if(PEER){ const li=lastIncomingId(PEER); if(li && li!==MARKED[PEER]){ MARKED[PEER]=li; markSeen(PEER); } }
   if(window.onState) window.onState(d);
@@ -675,6 +718,12 @@ async function send(){
   renderChat(); await refresh();
 }
 $('#out').addEventListener('click',async()=>{ await api('/api/logout',{method:'POST',body:'{}'}); location.href='/'; });
+$('#search').addEventListener('input',renderList);
+$('#navChats').addEventListener('click',()=>showView('chats'));
+$('#navSettings').addEventListener('click',()=>showView('settings'));
+$('#blockedbtn').addEventListener('click',()=>{ $('#settingsmain').classList.add('hidden'); $('#blockedscreen').classList.remove('hidden'); });
+$('#blockedback').addEventListener('click',()=>{ $('#blockedscreen').classList.add('hidden'); $('#settingsmain').classList.remove('hidden'); });
+(function(){ const st=$('#soundtog'); try{ st.checked=soundOn(); }catch(e){} st.addEventListener('change',()=>{ try{ localStorage.setItem('ccs_sound', st.checked?'1':'0'); }catch(e){} if(st.checked) beep(); }); })();
 $('#back').addEventListener('click',backToList);
 $('#newbtn').addEventListener('click',async()=>{
   $('#note').textContent='';
@@ -886,8 +935,9 @@ function appPage(kind) {
   return head(title) + `
 <main>
 <div id="app">
-  <header><b>SKJ CCS 0.2.1<span class="num" id="me"></span></b>` + (admin ? '<button class="small hidden" id="admbtn">Zarządzaj użytkownikami</button>' : '') + `<button class="small hidden" id="pushbtn">Powiadomienia</button><button class="small" id="chlogbtn2">Changelog</button><button class="small" id="pwdbtn">Zmień hasło</button><button class="small" id="out">Wyloguj</button></header>
+  <header><b class="brand"><span class="brandtxt">SKJ CCS</span><span class="num" id="me"></span></b></header>
   <div id="chats">
+    <div id="searchwrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><line x1="16.5" y1="16.5" x2="21" y2="21"></line></svg><input id="search" placeholder="Szukaj" autocomplete="off" aria-label="Szukaj czatów"></div>
     <div class="warnbox">⚠️ Nie podawaj NIKOMU danych osobowych! Nie do tego jest ta platforma! To może wyciec!</div>
     <div class="warnbox">Nie odpowiadamy za to co wysyłasz</div>
     <div id="chatlist" style="display:flex;flex-direction:column;gap:8px"></div>
@@ -896,6 +946,27 @@ function appPage(kind) {
       <button class="small" id="newbtn" type="button">Nowy czat</button>
     </div>
     <div id="note"></div>
+  </div>
+  <div id="settings" class="hidden">
+    <div id="settingsmain">
+      <h2 class="stitle">Ustawienia</h2>
+      <div class="sgroup">Konto</div>
+      <button class="srow" id="pwdbtn" type="button">Zmień hasło</button>
+      ` + (admin ? '<button class="srow hidden" id="admbtn" type="button">Zarządzaj użytkownikami</button>' : '') + `
+      <button class="srow danger" id="out" type="button">Wyloguj</button>
+      <div class="sgroup">Prywatność</div>
+      <button class="srow" id="blockedbtn" type="button">Zablokowane konta</button>
+      <div class="sgroup">Powiadomienia</div>
+      <div class="srow"><span>Powiadomienia push</span><button class="small hidden" id="pushbtn" type="button">Powiadomienia</button></div>
+      <div class="srow"><span>Dzwonki wiadomości</span><label class="switch"><input type="checkbox" id="soundtog" checked><span class="slider"></span></label></div>
+      <div class="sgroup">Inne</div>
+      <button class="srow" id="chlogbtn2" type="button">Changelog</button>
+      <div style="font-size:12px;color:#6a6a7a;text-align:center;margin:10px 0 4px">SKJ CCS 0.2.1</div>
+    </div>
+    <div id="blockedscreen" class="hidden">
+      <button class="srow" id="blockedback" type="button">← Zablokowane konta</button>
+      <p class="empty">Brak zablokowanych kont</p>
+    </div>
   </div>
   <div id="chatview" class="hidden">
     <div style="display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid #22222e;background:#101018">
@@ -907,6 +978,10 @@ function appPage(kind) {
       <button id="send" type="button">➤</button>
     </div>
   </div>
+  <nav id="bottomnav">
+    <button id="navChats" type="button" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg><span>Czaty</span></button>
+    <button id="navSettings" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.32 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg><span>Ustawienia</span></button>
+  </nav>
 </div>
 </main>
 ` + PWD_DLG + (admin ? adminDlg(kind) : '') + CHLOG_DLG + '<script>' + COMMON_JS + (admin ? ADMIN_JS : '') + (owner ? OWNER_JS : '') + '</script></body></html>';
