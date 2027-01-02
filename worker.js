@@ -644,7 +644,7 @@ function head(title, light) {
 <meta name="description" content="SKJ CCS — prosty komunikator po numerze: czaty, konta i książka adresowa. Numer zamiast telefonu, np. -PL.000000001.">
 <meta name="robots" content="index, follow">
 <link rel="canonical" href="https://ccs.skj-tech.online/">
-<meta property="og:title" content="SKJ CCS 0.2.1 — Cheap Communication Service">
+<meta property="og:title" content="SKJ CCS 0.2.2 — Cheap Communication Service">
 <meta property="og:description" content="Prosty komunikator po numerze: czaty, konta i książka adresowa.">
 <meta property="og:url" content="https://ccs.skj-tech.online/">
 <meta property="og:type" content="website">
@@ -659,7 +659,7 @@ function head(title, light) {
 const CHLOG_DLG = `<div id="chlogdlg" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:16px">
   <div style="width:min(100%,400px);max-height:85vh;overflow:auto;background:#14141c;border:1px solid #2a2a36;border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:8px">
     <b style="font-size:16px">Changelog</b>
-    <div style="font-size:14px;color:#bbb;line-height:1.5"><b>0.2.1</b> — Większe zabezpieczenia przed wyciekami! Od teraz konta mają inne interfejsy i pliki niż konta administratorów<br>• Ustawienia pod adresem /chat/settings i wybór motywu: automatyczny (z systemu), jasny, ciemny<br>• jasny wygląd 1:1 jak w mockupie: zielony nagłówek, wyszukiwarka, dolna nawigacja, menu trzech kropek i ekran Ustawień<br>• czat długi przewija się w okienku czatu, a nie rozciąga strony<br>• nowa wiadomość podnosi czat na górę listy<br>• status pod ostatnią wysłaną wiadomością: wysyłanie / wysłano / dostarczono / przeczytano (odświeżanie co 15 s)<br>• wiadomości i liczniki w bazie D1; dzienny limit 300 wiadomości i jego licznik usunięte<br>• odświeżanie co 15 s zamiast co 3 s i mniej odczytów z bazy<br>• powiadomienia push w PWA, gdy przyjdzie nowa wiadomość (przycisk «Powiadomienia» w nagłówku)<br>• ostrzeżenie nad czatem: nie podawaj nikomu danych osobowych<br>• komunikat «Nie odpowiadamy za to co wysyłasz» na logowaniu i przy wyborze czatu<br>• nowy wygląd listy czatów: wyszukiwarka, ostrzeżenia pod nią, dolna nawigacja i ekran Ustawień (bez awatarów)<br><br><b>0.2</b> — pierwsza aktualizacja<br>• konta i książka adresowa w bazie (nie w kodzie)<br>• panel „Zarządzaj użytkownikami” dla Test1 i adminów: tworzenie kont z numerem -PL.000000001, usuwanie, role Admin i Właściciel<br>• odzyskiwanie hasła kodem widocznym tylko na koncie Test1<br>• PWA — można zainstalować jako aplikację<br>• wysłane wiadomości czekające na serwer nie znikają po odświeżeniu<br>• tworzenie konta z własnym hasłem (wpisywanym dwa razy)<br>• prośby o reset hasła widzą wszyscy admini i właściciele<br>• nazwa czatu: numer • nazwa użytkownika<br>• admin/właściciel może zmienić hasło innemu kontu (przycisk „Hasło” w panelu)<br>• nazwa konta nie może zawierać spacji<br>• właściciel ma guzik „Podgląd hasła” w panelu (pyta o hasło zalogowanego konta); hasła w bazie są zaszyfrowane, a po 5 złych próbach podgląd blokuje się na 15 minut<br>• przy tworzeniu konta można wybrać prefiks -TS. (wtedy numer ma 2 cyfry, np. -TS.03)<br>• poprawka wyglądu nagłówka na telefonie (przyciski nie nachodzą na pasek)<br>• wersja 0.1: logowanie, czaty, zmiana hasła</div>
+    <div style="font-size:14px;color:#bbb;line-height:1.5"><b>0.2.2</b> — Wygląd wzorowany na WhatsApp<br>• nowy wygląd: wyszukiwarka i ostrzeżenia pod nią, lista czatów bez awatarów, menu trzech kropek, ekran Ustawień, dolna nawigacja i przycisk FAB<br>• jasny motyw 1:1 jak w mockupie: zielony nagłówek<br>• Ustawienia pod adresem /chat/settings i wybór motywu: automatyczny (z systemu), jasny, ciemny<br><br><b>0.2.1</b> — Większe zabezpieczenia przed wyciekami! Od teraz konta mają inne interfejsy i pliki niż konta administratorów<br>• czat długi przewija się w okienku czatu, a nie rozciąga strony<br>• nowa wiadomość podnosi czat na górę listy<br>• status pod ostatnią wysłaną wiadomością: wysyłanie / wysłano / dostarczono / przeczytano (odświeżanie co 15 s)<br>• wiadomości i liczniki w bazie D1; dzienny limit 300 wiadomości i jego licznik usunięte<br>• odświeżanie co 15 s zamiast co 3 s i mniej odczytów z bazy<br>• powiadomienia push w PWA, gdy przyjdzie nowa wiadomość (przycisk «Powiadomienia» w nagłówku)<br>• ostrzeżenie nad czatem: nie podawaj nikomu danych osobowych<br>• komunikat «Nie odpowiadamy za to co wysyłasz» na logowaniu i przy wyborze czatu<br><br><b>0.2</b> — pierwsza aktualizacja<br>• konta i książka adresowa w bazie (nie w kodzie)<br>• panel „Zarządzaj użytkownikami” dla Test1 i adminów: tworzenie kont z numerem -PL.000000001, usuwanie, role Admin i Właściciel<br>• odzyskiwanie hasła kodem widocznym tylko na koncie Test1<br>• PWA — można zainstalować jako aplikację<br>• wysłane wiadomości czekające na serwer nie znikają po odświeżeniu<br>• tworzenie konta z własnym hasłem (wpisywanym dwa razy)<br>• prośby o reset hasła widzą wszyscy admini i właściciele<br>• nazwa czatu: numer • nazwa użytkownika<br>• admin/właściciel może zmienić hasło innemu kontu (przycisk „Hasło” w panelu)<br>• nazwa konta nie może zawierać spacji<br>• właściciel ma guzik „Podgląd hasła” w panelu (pyta o hasło zalogowanego konta); hasła w bazie są zaszyfrowane, a po 5 złych próbach podgląd blokuje się na 15 minut<br>• przy tworzeniu konta można wybrać prefiks -TS. (wtedy numer ma 2 cyfry, np. -TS.03)<br>• poprawka wyglądu nagłówka na telefonie (przyciski nie nachodzą na pasek)<br>• wersja 0.1: logowanie, czaty, zmiana hasła</div>
     <button class="small" id="chlogclose" type="button">Zamknij</button>
   </div>
 </div>`;
@@ -724,11 +724,11 @@ $('#reccancel').addEventListener('click',()=>$('#recdlg').classList.add('hidden'
 `;
 
 function loginPage() {
-  return head('SKJ CCS 0.2.1 — logowanie') + `
+  return head('SKJ CCS 0.2.2 — logowanie') + `
 <main>
 <div id="login">
   <div class="logo">SKJ CCS</div>
-  <p class="sub">Cheap Communication Service · wersja 0.2.1</p>
+  <p class="sub">Cheap Communication Service · wersja 0.2.2</p>
   <form class="card" id="lform">
     <input id="u" autocomplete="username" placeholder="Login" value="">
     <input id="p" type="password" autocomplete="current-password" placeholder="Hasło">
@@ -1098,7 +1098,7 @@ function appPage(kind, settings) {
   const admin = kind !== 'chat';
   const owner = kind === 'owner';
   const base = owner ? '/chatPlus' : (admin ? '/chatForAdmins' : '/chat');
-  const title = settings ? 'SKJ CCS 0.2.1 — ustawienia' : (owner ? 'SKJ CCS 0.2.1 — panel właściciela' : (admin ? 'SKJ CCS 0.2.1 — panel administratora' : 'SKJ CCS 0.2.1 — czat'));
+  const title = settings ? 'SKJ CCS 0.2.2 — ustawienia' : (owner ? 'SKJ CCS 0.2.2 — panel właściciela' : (admin ? 'SKJ CCS 0.2.2 — panel administratora' : 'SKJ CCS 0.2.2 — czat'));
   return head(title, true) + `
 <main>
 <div id="app" data-base="${base}"${settings ? ' data-settings="1"' : ''}>
@@ -1163,7 +1163,7 @@ function appPage(kind, settings) {
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/></svg>
         <span class="stx"><span class="stt">Wyloguj</span></span>
       </button>
-      <div style="font-size:12px;color:#9AA0A6;text-align:center;margin:18px 0 8px">SKJ CCS 0.2.1</div>
+      <div style="font-size:12px;color:#9AA0A6;text-align:center;margin:18px 0 8px">SKJ CCS 0.2.2</div>
     </div>
     <div id="settingsaccount" class="hidden">
       <div class="sbar"><button id="accountback" type="button" aria-label="Wróć">←</button><h2>Konto</h2></div>
