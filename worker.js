@@ -446,24 +446,24 @@ html.theme-light body{background:#fff;color:#111}
 #login input{width:min(66%,260px);padding:8px 4px;border:0;border-bottom:2px solid #3BBF5C;border-radius:0;background:transparent;color:#fff;outline:none;font-size:17px;text-align:center}
 #login input::placeholder{color:#e9e9f0;opacity:.95}
 #login input:focus{border-bottom-color:#4CD66B}
-#login .llink{background:none;border:0;color:#fff;font-size:16px;padding:6px 10px}
+#login .llink{background:none;border:2px solid #4d8dff;border-radius:8px;color:#fff;font-size:16px;padding:4px 8px;line-height:1.3}
 #login .lforgot{margin-top:44px}
 #login .lchlog{margin-top:8px}
 #login .lver{color:#3BBF5C;font-size:clamp(27px,8.5vw,36px);font-weight:800;margin-top:clamp(28px,10vh,90px);letter-spacing:.5px;text-align:center}
 #login .lnext{margin-top:auto;width:100%;max-width:440px;padding:14px;border:0;border-radius:999px;background:#2e3331;color:#8a918d;font-size:17px;font-weight:600}
 #login .lnext.on{background:#3BBF5C;color:#fff}
-#login .ldisc{margin-top:12px;color:#9a9aa8;font-size:12.5px;text-align:center}
+#login .ldisc{margin-top:12px;width:100%;max-width:440px;padding:8px 12px;border-radius:12px;background:#3a2f00;border:1px solid #b8860b;color:#ffd54d;font-weight:700;font-size:12.5px;text-align:center;line-height:1.35}
 #login .err{margin-top:6px}
 html.theme-light #login{background:#fff;color:#111}
 html.theme-light #login .ltitle{color:#111}
 html.theme-light #login input{color:#111;border-bottom-color:#1E8E3E}
 html.theme-light #login input::placeholder{color:#111;opacity:.8}
 html.theme-light #login input:focus{border-bottom-color:#0B6B2F}
-html.theme-light #login .llink{color:#111}
+html.theme-light #login .llink{color:#111;border-color:#4285f4}
 html.theme-light #login .lver{color:#1E8E3E}
 html.theme-light #login .lnext{background:#E4E6E5;color:#7A7F7C}
 html.theme-light #login .lnext.on{background:#1E8E3E;color:#fff}
-html.theme-light #login .ldisc{color:#5F6368}
+html.theme-light #login .ldisc{background:#FFF8E1;border:1px solid #F2D68A;color:#8A5300;font-weight:600}
 .logo{font-size:34px;font-weight:800;background:linear-gradient(135deg,#6ea8fe,#c084fc);-webkit-background-clip:text;background-clip:text;color:transparent}
 .sub{color:#a6a6b8;font-size:13px;margin:0 0 12px;text-align:center}
 form.card{width:min(100%,360px);display:flex;flex-direction:column;gap:10px}
