@@ -453,7 +453,7 @@ html.theme-light body{background:#fff;color:#111}
 #login .lnext{margin-top:auto;width:100%;max-width:440px;padding:14px;border:0;border-radius:999px;background:#2e3331;color:#8a918d;font-size:17px;font-weight:600}
 #login .lnext.on{background:#3BBF5C;color:#fff}
 #login .ldisc{margin-top:12px;width:100%;max-width:440px;padding:8px 12px;border-radius:12px;background:#3a2f00;border:1px solid #b8860b;color:#ffd54d;font-weight:700;font-size:12.5px;text-align:center;line-height:1.35}
-#login .err{margin-top:6px}
+#login .err{margin-top:6px;margin-bottom:auto}
 html.theme-light #login{background:#fff;color:#111}
 html.theme-light #login .ltitle{color:#111}
 html.theme-light #login input{color:#111;border-bottom-color:#1E8E3E}
