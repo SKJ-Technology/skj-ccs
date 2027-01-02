@@ -439,7 +439,7 @@ button,input,textarea{font:inherit}
 button{cursor:pointer}
 .hidden{display:none!important}
 main{display:flex;flex-direction:column;height:100%}
-#login{display:flex;flex-direction:column;align-items:center;height:100%;min-height:100dvh;padding:12vh 20px calc(18px + env(safe-area-inset-bottom));background:#0b0b0f;color:#fff}
+#login{display:flex;flex-direction:column;align-items:center;height:auto;min-height:100dvh;padding:12vh 20px calc(24px + env(safe-area-inset-bottom));background:#0b0b0f;color:#fff;overflow-y:auto}
 html.theme-light body{background:#fff;color:#111}
 #login .ltitle{font-size:clamp(46px,15vw,60px);font-weight:800;color:#fff;margin:0 0 24px;text-align:center;line-height:1.05;letter-spacing:-.5px}
 #login form{width:100%;flex:1;display:flex;flex-direction:column;align-items:center;min-height:0}
@@ -450,10 +450,10 @@ html.theme-light body{background:#fff;color:#111}
 #login .lforgot{margin-top:44px}
 #login .lchlog{margin-top:8px}
 #login .lver{color:#3BBF5C;font-size:clamp(27px,8.5vw,36px);font-weight:800;margin-top:clamp(28px,10vh,90px);letter-spacing:.5px;text-align:center}
-#login .lnext{margin-top:auto;width:100%;max-width:440px;padding:14px;border:0;border-radius:999px;background:#2e3331;color:#8a918d;font-size:17px;font-weight:600}
+#login .lnext{margin-top:clamp(22px,7vh,60px);width:100%;max-width:440px;padding:14px;border:0;border-radius:999px;background:#2e3331;color:#8a918d;font-size:17px;font-weight:600}
 #login .lnext.on{background:#3BBF5C;color:#fff}
 #login .ldisc{margin-top:12px;width:100%;max-width:440px;padding:8px 12px;border-radius:12px;background:#3a2f00;border:1px solid #b8860b;color:#ffd54d;font-weight:700;font-size:12.5px;text-align:center;line-height:1.35}
-#login .err{margin-top:6px;margin-bottom:auto}
+#login .err{margin-top:6px}
 html.theme-light #login{background:#fff;color:#111}
 html.theme-light #login .ltitle{color:#111}
 html.theme-light #login input{color:#111;border-bottom-color:#1E8E3E}
